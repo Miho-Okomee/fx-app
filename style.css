@@ -42,3 +42,5 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
 .result { text-align:center; padding-top:60px; }
 .big { font-size:4rem; margin:0; }
 .top span { white-space:nowrap; }
+a { color:var(--accent); }
+@media (prefers-color-scheme: dark) { a { color:#aab4ff; } }

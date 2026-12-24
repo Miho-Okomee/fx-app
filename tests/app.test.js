@@ -5,10 +5,16 @@ import { newProgress, finishSession, currentStreak, todayXp, isUnlocked, parseNu
 
 test('問題データが正しい形をしている', () => {
   const ids = new Set();
+  const texts = new Set();
+  assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length, 'レッスンIDの重複');
   for (const q of LESSONS.flatMap((l) => l.questions)) {
     assert.ok(!ids.has(q.id), `重複ID ${q.id}`);
     ids.add(q.id);
     assert.ok(q.q && q.explain, q.id);
+    assert.ok(!texts.has(q.q), `重複した問題文 ${q.id}`);
+    texts.add(q.q);
+    if (q.options) assert.equal(new Set(q.options).size, q.options.length, q.id);
+    if (q.pairs) assert.equal(new Set(q.pairs.flat()).size, q.pairs.length * 2, q.id);
     if (q.type === 'choice') assert.ok(q.answer >= 0 && q.answer < q.options.length, q.id);
     else if (q.type === 'ox') assert.equal(typeof q.answer, 'boolean', q.id);
     else if (q.type === 'input') assert.ok(Number.isFinite(q.answer) && q.unit, q.id);

@@ -65,7 +65,7 @@ function home() {
       return el('button', {
         class: `node ${done ? 'done' : ''}`,
         disabled: !open,
-        onclick: () => start(lesson.questions, lesson.id),
+        onclick: () => (lesson.guide ? showGuide(lesson) : start(lesson.questions, lesson.id)),
       }, el('span', { class: 'icon' }, done ? '👑' : open ? '▶' : '🔒'), lesson.title);
     }))));
 
@@ -75,6 +75,17 @@ function home() {
 
   show(stats, el('h1', {}, 'Pips道場'), el('p', { class: 'lead' }, '1日5分で身につくFXの基礎'), goal, review, ...units,
     el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。'));
+}
+
+function showGuide(lesson) {
+  show(
+    el('div', { class: 'top' }, el('button', { class: 'quit', 'aria-label': 'もどる', onclick: home }, '✕')),
+    el('h2', { class: 'question-title' }, lesson.title),
+    el('div', { class: 'card' }, ...lesson.guide.map((line) => el('p', {}, line))),
+    el('p', { class: 'note' }, '非公式の学習メモです（2026年12月に公式サイトの検索結果をもとに作成）。画面や条件は変わるため、',
+      el('a', { href: 'https://manual.click-sec.com/click_cfd_app-order-new/', target: '_blank', rel: 'noopener' }, '公式の操作マニュアル'),
+      'で確認してください。'),
+    el('button', { class: 'primary', onclick: () => start(lesson.questions, lesson.id) }, '問題に挑戦'));
 }
 
 function startReview() {
