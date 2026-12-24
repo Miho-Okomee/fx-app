@@ -233,3 +233,7 @@ function candle({ open, close, high, low }) {
 }
 
 home();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => { /* 使えない環境では通常のWebページとして動く */ });
+}
