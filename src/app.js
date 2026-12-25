@@ -1,4 +1,5 @@
 import { UNITS, LESSONS } from './lessons.js';
+import { HOBBIES, helpFor } from './help.js';
 import { MAX_HEARTS, DAILY_GOAL, newProgress, currentStreak, todayXp, finishSession, isUnlocked, parseNumber } from './logic.js';
 
 const KEY = 'pips-dojo-progress';
@@ -182,8 +183,75 @@ function judge(q, ok, body, foot) {
   foot.append(el('div', { class: `feedback ${ok ? 'right' : 'bad'}`, role: 'status' },
     el('strong', {}, ok ? '正解！' : '残念…'),
     !ok && correct ? el('p', {}, `正解: ${correct}`) : null,
-    el('p', {}, q.explain)), next);
+    el('p', {}, q.explain)), helpPanel(q), next);
   next.focus();
+}
+
+const HOBBY_KEY = 'pips-dojo-hobby';
+let hobby = 0;
+try {
+  hobby = Math.max(0, HOBBIES.indexOf(localStorage.getItem(HOBBY_KEY)));
+} catch { /* 保存不可なら最初の項目 */ }
+
+// 解説の下の「もっと簡単に」「別の例えで」「チャートで見る」
+function helpPanel(q) {
+  const help = helpFor(q.id);
+  if (!help) return null;
+  const out = el('div', { class: 'help-out', 'aria-live': 'polite' });
+  const views = [
+    ['💡 もっと簡単に', () => [el('p', {}, help.easy)]],
+    ['🔄 別の例えで', likeView],
+    help.chart && ['📊 チャートで見る', () => [lineChart(help.chart), el('p', {}, help.chart.caption),
+      el('p', { class: 'small' }, '説明用の架空の値動きです。実際の相場ではありません。')]],
+  ].filter(Boolean);
+
+  function likeView() {
+    const chips = HOBBIES.map((name, i) => el('button', { class: 'chip', 'aria-pressed': String(i === hobby), onclick: () => {
+      hobby = i;
+      try { localStorage.setItem(HOBBY_KEY, name); } catch { /* 保存不可でも表示は変える */ }
+      out.replaceChildren(...likeView());
+    } }, name));
+    return [el('div', { class: 'chips' }, ...chips), el('p', {}, help.like[hobby])];
+  }
+
+  const buttons = views.map(([label, view]) => el('button', { class: 'help', 'aria-pressed': 'false', onclick: (e) => {
+    const open = e.currentTarget.getAttribute('aria-pressed') !== 'true';
+    buttons.forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    e.currentTarget.setAttribute('aria-pressed', String(open));
+    out.replaceChildren(...(open ? view() : []));
+  } }, label));
+  return el('div', {}, el('div', { class: 'helps' }, ...buttons), out);
+}
+
+function lineChart({ points, marks, lines, caption }) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 320 180');
+  svg.setAttribute('class', 'chart');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', caption);
+  const add = (tag, attrs, text) => {
+    const n = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    if (text) n.textContent = text;
+    svg.append(n);
+  };
+  const all = [...points, ...lines.map(([v]) => v)];
+  const min = Math.min(...all);
+  const span = Math.max(...all) - min || 1;
+  const x = (i) => 24 + (i * 272) / (points.length - 1);
+  const y = (v) => 150 - ((v - min) / span) * 120;
+  for (const [v, label] of lines) {
+    add('line', { x1: 8, x2: 312, y1: y(v), y2: y(v), class: 'level' });
+    add('text', { x: 10, y: y(v) - 5 }, label);
+  }
+  add('polyline', { points: points.map((v, i) => `${x(i)},${y(v)}`).join(' '), class: 'price' });
+  for (const [i, label] of marks) {
+    add('circle', { cx: x(i), cy: y(points[i]), r: 5, class: 'mark' });
+    const anchor = x(i) < 60 ? 'start' : x(i) > 260 ? 'end' : 'middle';
+    add('text', { x: x(i), y: y(points[i]) + (y(points[i]) < 50 ? -10 : 20), 'text-anchor': anchor }, label);
+  }
+  return svg;
 }
 
 function complete() {

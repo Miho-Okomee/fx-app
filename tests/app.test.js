@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS } from '../src/lessons.js';
+import { HOBBIES, CONCEPTS, helpFor } from '../src/help.js';
 import { newProgress, finishSession, currentStreak, todayXp, isUnlocked, parseNumber } from '../src/logic.js';
 
 test('問題データが正しい形をしている', () => {
@@ -48,4 +49,13 @@ test('数値入力は全角とカンマを許容する', () => {
   assert.equal(parseNumber('１０,０００'), 10000);
   assert.ok(Number.isNaN(parseNumber('')));
   assert.ok(Number.isNaN(parseNumber('abc')));
+});
+
+test('全問題に「簡単に」と「別の例え」がある', () => {
+  for (const q of LESSONS.flatMap((l) => l.questions)) assert.ok(helpFor(q.id), q.id);
+  for (const [key, c] of Object.entries(CONCEPTS)) {
+    assert.ok(c.easy, key);
+    assert.equal(c.like.length, HOBBIES.length, key);
+    if (c.chart) for (const [i] of c.chart.marks) assert.ok(i < c.chart.points.length, key);
+  }
 });

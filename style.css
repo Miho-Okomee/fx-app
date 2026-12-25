@@ -44,3 +44,15 @@ button:focus-visible,input:focus-visible { outline:3px solid var(--accent); outl
 .top span { white-space:nowrap; }
 a { color:var(--accent); }
 @media (prefers-color-scheme: dark) { a { color:#aab4ff; } }
+.helps { display:flex; gap:6px; margin-top:10px; }
+.help { flex:1; padding:8px 2px; font-size:.8rem; font-weight:700; }
+.help[aria-pressed="true"],.chip[aria-pressed="true"] { border-color:var(--accent); background:var(--bg); }
+.help-out:not(:empty) { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:8px 14px; margin-top:8px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+.chip { padding:2px 12px; font-size:.85rem; border-bottom-width:2px; }
+.small { font-size:.75rem; color:var(--sub); }
+.chart { display:block; width:100%; }
+.chart .price { fill:none; stroke:var(--accent); stroke-width:3; stroke-linejoin:round; }
+.chart .level { stroke:var(--sub); stroke-width:1.5; stroke-dasharray:6 4; }
+.chart .mark { fill:var(--ng); }
+.chart text { fill:var(--text); font-size:12px; }
