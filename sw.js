@@ -1,6 +1,6 @@
 // 通信できるときは最新を取得し、圏外では保存した分を使う
-const CACHE = 'pips-dojo-v2';
-const FILES = ['./', 'index.html', 'style.css', 'src/app.js', 'src/lessons.js', 'src/logic.js', 'src/help.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'pips-dojo-v3';
+const FILES = ['./', 'index.html', 'style.css', 'src/app.js', 'src/lessons.js', 'src/logic.js', 'src/help.js', 'src/mascot.js', 'src/sound.js', 'src/effects.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

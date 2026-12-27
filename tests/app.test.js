@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LESSONS } from '../src/lessons.js';
 import { HOBBIES, CONCEPTS, helpFor } from '../src/help.js';
+import { mascotSVG } from '../src/mascot.js';
 import { newProgress, finishSession, currentStreak, todayXp, isUnlocked, parseNumber } from '../src/logic.js';
 
 test('問題データが正しい形をしている', () => {
@@ -57,5 +58,13 @@ test('全問題に「簡単に」と「別の例え」がある', () => {
     assert.ok(c.easy, key);
     assert.equal(c.like.length, HOBBIES.length, key);
     if (c.chart) for (const [i] of c.chart.marks) assert.ok(i < c.chart.points.length, key);
+  }
+});
+
+test('たぬ吉の表情がすべて描ける', () => {
+  for (const mood of ['normal', 'happy', 'sad', 'wow']) {
+    const svg = mascotSVG(mood);
+    assert.ok(svg.startsWith('<svg') && svg.includes('class="bob"'), mood);
+    assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), mood);
   }
 });
