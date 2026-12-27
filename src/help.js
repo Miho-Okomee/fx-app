@@ -1,12 +1,18 @@
 // 解説の下に出る3つのボタン用のデータ。
 // easy: もっと簡単に / like: 別の例え(HOBBIESの順) / chart: チャートで見る(説明用の架空の値)
+import * as A from './units/a.js';
+import * as B from './units/b.js';
+import * as C from './units/c.js';
+import * as D from './units/d.js';
+import * as E from './units/e.js';
+
 export const HOBBIES = ['旅行', '料理', '買い物', 'ゲーム', '推し活'];
 
 const c = (easy, like, chart = null) => ({ easy, like, chart });
 // points: 値段の並び / marks: [何番目, 文字] / lines: [値段, 文字]
 const ch = (points, caption, { marks = [], lines = [] } = {}) => ({ points, caption, marks, lines });
 
-export const CONCEPTS = {
+const BASE = {
   fx: c('お金とお金をとりかえっこして、値段が変わった分で得したり損したりするあそびのようなしくみです。ただし本物のお金が減ることもあります。',
     ['旅行前に円をドルにかえて、帰国後に円へ戻したら、レート次第で増えたり減ったりするのと似ています。', '旬で値段が変わる食材を、仕入れて別の日に売るようなものです。', '値段が毎日変わる品物を、買って後で売るようなものです。', 'ゲーム内の相場が動くアイテムを、安く手に入れて高く手放す遊びに似ています。', '値段が動く限定グッズを、手に入れて後で譲るときの差額に似ています。'],
     ch([150, 150.4, 150.2, 150.9, 151.5], '150円で買って151.50円で決済すると、1万通貨で+15,000円。逆に下がれば損になります。', { marks: [[0, '買う'], [4, '決済']] })),
@@ -87,4 +93,6 @@ const GROUPS = {
 };
 const BY_ID = Object.fromEntries(Object.entries(GROUPS).flatMap(([key, ids]) => ids.split(' ').map((id) => [id, key])));
 
-export const helpFor = (id) => CONCEPTS[BY_ID[id]];
+export const CONCEPTS = { ...BASE, ...A.CONCEPTS, ...B.CONCEPTS, ...C.CONCEPTS, ...D.CONCEPTS, ...E.CONCEPTS };
+
+export const helpFor = (q) => CONCEPTS[q.concept ?? BY_ID[q.id]];

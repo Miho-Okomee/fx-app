@@ -212,3 +212,80 @@ a { color:var(--accent-text); font-weight:700; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; }
 }
+
+/* ---------- 段位・クエスト・バッジ ---------- */
+.belt { gap:6px; }
+.belt-dot { display:inline-block; width:18px; height:8px; border-radius:3px; background:var(--belt); border:1.5px solid rgba(0,0,0,.25); }
+.card-head { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px; }
+.card-head small { color:var(--sub); font-weight:700; }
+.qbar { height:10px; border-radius:99px; background:var(--line); overflow:hidden; margin:4px 0; }
+.qbar i { display:block; height:100%; background:var(--gold); border-radius:99px; transition:width .5s; }
+.quest { display:flex; align-items:center; gap:10px; padding:6px 0; }
+.quest .emo { font-size:1.4rem; width:28px; text-align:center; }
+.quest-body { flex:1; font-weight:700; font-size:.92rem; }
+.quest small { color:var(--sub); font-weight:800; min-width:34px; text-align:right; }
+.quest.done .qbar i { background:var(--ok); }
+.btn.gold { background:var(--gold); border-color:var(--gold); color:#3B2600; box-shadow:0 4px 0 var(--gold-d); margin-top:8px; }
+.chest { animation:bob 1.6s ease-in-out infinite; }
+.rank-card { display:flex; gap:14px; align-items:center; }
+.belt-big { width:64px; height:64px; border-radius:50%; flex:none; background:
+  linear-gradient(transparent 40%, var(--belt) 40%, var(--belt) 60%, transparent 60%), var(--bg); border:3px solid var(--line-d); }
+.rank-body { flex:1; }
+.rank-body strong { display:block; font-size:1.4rem; }
+.rank-body small { color:var(--sub); font-weight:700; }
+.badges { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px; }
+.badge-item { background:var(--card); border:2px solid var(--line); border-radius:16px; padding:10px 6px; text-align:center; display:flex; flex-direction:column; gap:2px; }
+.badge-item b { font-size:.78rem; }
+.badge-item small { font-size:.66rem; color:var(--sub); line-height:1.3; }
+.badge-icon { font-size:1.8rem; }
+.badge-item.locked { opacity:.55; filter:grayscale(1); }
+.rewards { display:flex; flex-direction:column; gap:8px; margin:10px 0; }
+.reward { background:var(--card); border:2px solid var(--gold); border-radius:14px; padding:10px 12px; font-weight:800; display:flex; gap:8px; align-items:center; animation:pop-in .5s both; }
+.toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); z-index:50; background:var(--text); color:var(--bg); padding:10px 16px; border-radius:14px; font-weight:800; max-width:90vw; }
+@keyframes pop-in { from { transform:scale(.8); opacity:0; } to { transform:none; opacity:1; } }
+.toast { animation:none; }
+.lesson-sheet { text-align:center; }
+.lesson-sheet .kind { color:var(--sub); font-weight:800; font-size:.8rem; margin:0; }
+.lesson-sheet h2 { margin:4px 0; }
+
+/* ---------- 実戦道場 ---------- */
+.chart-box { background:var(--card); border:2px solid var(--line); border-radius:16px; padding:6px; margin-bottom:10px; }
+.trade-chart { width:100%; height:auto; display:block; }
+.trade-chart .up { stroke:var(--ok); fill:var(--card); stroke-width:1.2; }
+.trade-chart .down { stroke:var(--ng); fill:var(--ng); stroke-width:1.2; }
+.trade-chart .sma { fill:none; stroke:var(--accent); stroke-width:1.5; stroke-dasharray:4 3; }
+.trade-chart .now-line { stroke:var(--line-d); stroke-dasharray:2 3; }
+.trade-chart .lv { stroke-width:1.5; stroke-dasharray:6 3; }
+.trade-chart .lv.entry { stroke:var(--text); }
+.trade-chart .lv.sl { stroke:var(--ng); }
+.trade-chart .lv.tp { stroke:var(--ok); }
+.trade-chart text { font-size:10px; font-weight:700; fill:var(--sub); }
+.trade-chart .lv-text.sl { fill:var(--ng-text); }
+.trade-chart .lv-text.tp { fill:var(--ok-text); }
+.seg-group { margin-bottom:10px; }
+.seg-label { display:block; font-weight:800; font-size:.85rem; margin-bottom:4px; }
+.seg { display:flex; gap:6px; }
+.seg-btn { flex:1; padding:10px 4px; border:2px solid var(--line); border-radius:12px; background:var(--card); font-weight:800; font-size:.85rem; box-shadow:0 3px 0 var(--line-d); }
+.seg-btn[aria-pressed="true"] { border-color:var(--accent); background:var(--accent); color:#fff; box-shadow:0 3px 0 var(--accent-d); }
+.seg-btn:disabled { opacity:.6; }
+.risk p { margin:0; color:var(--sub); font-size:.9rem; }
+.risk-row { display:flex; justify-content:space-between; gap:8px; padding:4px 0; font-size:.92rem; }
+.risk-row.warn b { color:var(--ng-text); }
+.risk-row.safe b { color:var(--ok-text); }
+.trade-pnl { display:flex; justify-content:space-between; gap:8px; font-weight:700; margin:8px 0; }
+.trade-pnl b { font-size:1.2rem; }
+.plus { color:var(--ok-text); }
+.minus { color:var(--ng-text); }
+.rule-list { list-style:none; padding:0; margin:6px 0; display:flex; flex-direction:column; gap:6px; }
+.rule-list li { display:flex; flex-direction:column; font-size:.9rem; }
+.rule-list li.ok b { color:var(--ok-text); }
+.rule-list li.ng b { color:var(--ng-text); }
+.rule-list small { color:var(--text); opacity:.85; }
+.history ul { list-style:none; padding:0; margin:8px 0 0; }
+.history li { display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid var(--line); font-size:.9rem; }
+.checklist { list-style:none; padding:0; margin:8px 0; }
+.check-row { display:flex; align-items:center; gap:10px; width:100%; text-align:left; padding:8px 0; background:none; border:0; font:inherit; color:inherit; }
+.check-row small { color:var(--sub); margin-left:4px; }
+.check { flex:none; width:24px; height:24px; border-radius:8px; border:2px solid var(--line-d); display:grid; place-items:center; color:#fff; font-weight:900; font-size:.85rem; }
+.check.on { background:var(--ok); border-color:var(--ok); }
+.tabbar .tab { min-width:0; }

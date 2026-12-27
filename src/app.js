@@ -1,13 +1,17 @@
 import { UNITS, LESSONS } from './lessons.js';
 import { HOBBIES, helpFor } from './help.js';
-import { MAX_HEARTS, DAILY_GOAL, newProgress, currentStreak, todayXp, finishSession, isUnlocked, parseNumber } from './logic.js';
+import {
+  MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
+  resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
+} from './logic.js';
+import { makeCandles, runTrade, judgeRules, tradeXp, trendOf, trendWord, sma, SHOWN, PIP } from './sim.js';
 import { mascot } from './mascot.js';
 import { play, soundOn, setSoundOn } from './sound.js';
 import { confetti, countUp } from './effects.js';
 
 const KEY = 'pips-dojo-progress';
 const HOBBY_KEY = 'pips-dojo-hobby';
-const UNIT_ICONS = ['💱', '🧮', '📈', '🛡️', '📱'];
+const UNIT_ICONS = ['💱', '🧮', '📈', '🛡️', '📱', '🌏', '🏦', '🕯️', '📐', '🧾', '💰', '🗺️', '🧘', '📜', '🏛️'];
 const OFFSETS = [0, 48, 72, 48, 0, -48, -72, -48];
 const PRAISE = ['すばらしい！', 'お見事！', 'その調子でやんす！', '正解でやんす！', 'いいね！'];
 const CHEER = ['おしい！', 'ドンマイでやんす', '次はいけるでやんす！'];
@@ -26,7 +30,7 @@ const storage = {
 };
 function load() {
   try {
-    return { ...newProgress(), ...JSON.parse(storage.get(KEY)) };
+    return upgrade(JSON.parse(storage.get(KEY)) ?? newProgress());
   } catch {
     return newProgress();
   }
@@ -79,6 +83,24 @@ function show(...nodes) {
   }
 }
 
+// 進捗を更新して保存し、新しいバッジと昇段を返す
+function commit(next) {
+  const before = rankFor(progress.xp).index;
+  const res = awardBadges(next, { lessons: LESSONS.length });
+  progress = res.progress;
+  save();
+  const rank = rankFor(progress.xp);
+  return { earned: res.earned, rankUp: rank.index > before ? rank : null };
+}
+
+function toast(text) {
+  const t = el('div', { class: 'toast', role: 'status' }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+const UNIT_OF = new Map(UNITS.flatMap((u) => u.lessons.map((l) => [l.id, u.title])));
+
 const speaker = (mood, text) => el('div', { class: 'speaker' }, mascot(mood), el('p', { class: 'bubble' }, text));
 const footer = (...buttons) => el('footer', { class: 'lesson-foot' }, ...buttons);
 
@@ -86,7 +108,7 @@ const footer = (...buttons) => el('footer', { class: 'lesson-foot' }, ...buttons
 
 function home() {
   session = null;
-  const view = tab === 'review' ? reviewView() : tab === 'stats' ? statsView() : learnView();
+  const view = tab === 'review' ? reviewView() : tab === 'stats' ? statsView() : tab === 'sim' ? simView() : learnView();
   show(topbar(), ...view, nav());
 }
 
@@ -95,11 +117,11 @@ function topbar() {
   return el('header', { class: 'topbar' },
     el('span', { class: `pill fire ${lit ? 'lit' : ''}`, title: '連続学習日数' }, el('span', { class: 'emo', 'aria-hidden': 'true' }, '🔥'), el('b', {}, `${currentStreak(progress)}日`)),
     el('span', { class: 'pill', title: '合計XP' }, el('span', { class: 'emo', 'aria-hidden': 'true' }, '⭐'), el('b', {}, `${progress.xp} XP`)),
-    el('span', { class: 'pill', title: 'クリアしたレッスン' }, el('span', { class: 'emo', 'aria-hidden': 'true' }, '👑'), el('b', {}, `${progress.done.length}/${LESSONS.length}`)));
+    el('span', { class: 'pill belt', title: '段位', style: `--belt:${rankFor(progress.xp).color}` }, el('i', { class: 'belt-dot', 'aria-hidden': 'true' }), el('b', {}, rankFor(progress.xp).name)));
 }
 
 function nav() {
-  const items = [['learn', '🏠', '学ぶ'], ['review', '🎯', '復習'], ['stats', '📊', '記録']];
+  const items = [['learn', '🏠', '学ぶ'], ['review', '🎯', '復習'], ['sim', '🥋', '実戦'], ['stats', '📊', '記録']];
   return el('nav', { class: 'tabbar', 'aria-label': 'メニュー' }, ...items.map(([id, icon, label]) =>
     el('button', { class: 'tab', 'aria-current': tab === id ? 'page' : false, onclick: () => { tab = id; play('tap'); home(); } },
       el('span', { class: 'tab-icon', 'aria-hidden': 'true' }, icon),
@@ -126,10 +148,6 @@ function greeting() {
 }
 
 function learnView() {
-  const xp = todayXp(progress);
-  const goal = el('section', { class: 'goal card' }, ring(xp, DAILY_GOAL),
-    el('div', {}, el('strong', {}, xp >= DAILY_GOAL ? '今日の目標達成！' : '今日の目標'),
-      el('p', {}, `${Math.min(xp, DAILY_GOAL)} / ${DAILY_GOAL} XP`)));
   const current = LESSONS.findIndex((l, i) => isUnlocked(LESSONS, progress, i) && !progress.done.includes(l.id));
 
   let index = 0;
@@ -146,18 +164,18 @@ function learnView() {
           class: `node ${done ? 'done' : ''} ${isCurrent ? 'current' : ''}`,
           disabled: !open,
           'aria-label': `${lesson.title}${done ? '（クリア済み）' : open ? '' : '（ロック中）'}`,
-          onclick: () => { play('tap'); openLesson(lesson); },
+          onclick: () => { play('tap'); lessonSheet(lesson, done); },
         }, el('span', { 'aria-hidden': 'true' }, done ? '★' : open ? '▶' : '🔒')),
         el('span', { class: 'node-label', 'aria-hidden': 'true' }, lesson.title));
     });
-    return el('section', { class: 'unit', style: `--u:var(--u${u + 1})` },
+    return el('section', { class: 'unit', style: `--u:var(--u${(u % 5) + 1})` },
       el('div', { class: 'unit-banner' },
         el('div', {}, el('small', {}, label), el('h2', {}, rest.join(' '))),
         el('span', { class: 'unit-icon', 'aria-hidden': 'true' }, UNIT_ICONS[u] ?? '📘')),
       el('div', { class: 'path' }, ...stops));
   });
 
-  return [greeting(), goal, ...units, el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。')];
+  return [greeting(), questsCard(), ...units, el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。')];
 }
 
 function reviewView() {
@@ -182,23 +200,46 @@ function hobbyChips(onChange) {
   return el('div', { class: 'chips' }, ...chips);
 }
 
+function rankCard() {
+  const r = rankFor(progress.xp);
+  const pct = r.next ? ((progress.xp - r.min) / (r.next.min - r.min)) * 100 : 100;
+  return el('section', { class: 'card rank-card', style: `--belt:${r.color}` },
+    el('div', { class: 'belt-big', 'aria-hidden': 'true' }),
+    el('div', { class: 'rank-body' },
+      el('small', {}, '段位'),
+      el('strong', {}, r.name),
+      el('div', { class: 'qbar' }, el('i', { style: `width:${pct}%` })),
+      el('small', {}, r.next ? `${r.next.name}まで あと${r.next.min - progress.xp}XP` : '最高段位でやんす！')));
+}
+
 function statsView() {
   const tiles = [
     ['🔥', `${currentStreak(progress)}日`, '連続日数'],
     ['⭐', progress.xp, '合計XP'],
     ['👑', `${progress.done.length}/${LESSONS.length}`, 'クリア'],
-    ['🎯', progress.mistakes.length, '苦手な問題'],
+    ['✅', progress.stats.correct, '一度で正解'],
+    ['💎', progress.stats.perfect, 'ノーミス'],
+    ['🥋', progress.stats.ruleTrades, 'ルールを守った取引'],
   ];
   const sound = el('button', { class: 'switch', role: 'switch', 'aria-checked': String(soundOn()), 'aria-label': '効果音', onclick: (e) => {
     setSoundOn(!soundOn());
     e.currentTarget.setAttribute('aria-checked', String(soundOn()));
     play('tap');
   } });
+  const got = BADGES.filter((b) => progress.badges.includes(b.id)).length;
   return [
     el('h1', { class: 'page-title' }, '記録'),
+    rankCard(),
     el('div', { class: 'tiles' }, ...tiles.map(([emo, value, label]) => el('div', { class: 'tile card' },
       el('span', { class: 'emo', 'aria-hidden': 'true' }, emo),
       el('div', {}, el('b', {}, String(value)), el('small', {}, label))))),
+    el('h2', { class: 'section-title' }, `バッジ ${got}/${BADGES.length}`),
+    el('div', { class: 'badges' }, ...BADGES.map((b) => {
+      const has = progress.badges.includes(b.id);
+      return el('div', { class: `badge-item ${has ? '' : 'locked'}`, title: b.desc },
+        el('span', { class: 'badge-icon', 'aria-hidden': 'true' }, has ? b.icon : '🔒'),
+        el('b', {}, b.name), el('small', {}, b.desc));
+    })),
     el('h2', { class: 'section-title' }, '設定'),
     el('div', { class: 'card' },
       el('div', { class: 'setting' }, el('span', {}, '効果音'), sound),
@@ -207,23 +248,280 @@ function statsView() {
   ];
 }
 
-// ---------- レッスン ----------
-
-function openLesson(lesson) {
-  if (lesson.guide) showGuide(lesson);
-  else start(lesson.questions, lesson.id);
+function questsCard() {
+  const quests = dailyQuests(progress);
+  const claimed = questsClaimed(progress);
+  const ready = quests.every((q) => q.done) && !claimed;
+  return el('section', { class: 'card quests' },
+    el('div', { class: 'card-head' }, el('strong', {}, '今日のクエスト'), el('small', {}, claimed ? 'ごほうび受け取り済み' : `ぜんぶで🎁 +${QUEST_BONUS}XP`)),
+    ...quests.map((q) => el('div', { class: `quest ${q.done ? 'done' : ''}` },
+      el('span', { class: 'emo', 'aria-hidden': 'true' }, q.done ? '✅' : q.icon),
+      el('div', { class: 'quest-body' }, el('span', {}, q.label), el('div', { class: 'qbar' }, el('i', { style: `width:${Math.min(q.value / q.goal, 1) * 100}%` }))),
+      el('small', {}, `${Math.min(q.value, q.goal)}/${q.goal}`))),
+    ready ? el('button', { class: 'btn gold wide chest', onclick: () => {
+      const { earned, rankUp } = commit(claimQuests(progress));
+      play('complete');
+      confetti();
+      toast(`🎁 +${QUEST_BONUS}XP ゲット！${rankUp ? `　${rankUp.name}に昇段！` : ''}${earned.length ? `　バッジ「${earned[0].name}」` : ''}`);
+      home();
+    } }, '🎁 ごほうびを受け取る') : null);
 }
 
-function showGuide(lesson) {
+// 結果画面に出す、新しいバッジと昇段
+function rewards(earned, rankUp) {
+  if (!earned.length && !rankUp) return null;
+  return el('div', { class: 'rewards' },
+    rankUp ? el('div', { class: 'reward rank-up', style: `--belt:${rankUp.color}` }, el('i', { class: 'belt-dot', 'aria-hidden': 'true' }), `昇段！ ${rankUp.name}になったでやんす`) : null,
+    ...earned.map((b) => el('div', { class: 'reward' }, el('span', { 'aria-hidden': 'true' }, b.icon), `バッジ獲得「${b.name}」`)));
+}
+
+// ---------- 実戦道場(模擬トレード) ----------
+
+const CHECKLIST = [
+  ['lessons', 'レッスンの8割以上をクリアした', (p) => p.done.length >= Math.ceil(LESSONS.length * 0.8)],
+  ['trades', 'ルールを守った模擬トレードが30回', (p) => p.stats.ruleTrades >= 30],
+  ['score', '直近20回の規律スコアの平均が80点以上', (p) => p.sim.history.length >= 20 && avgScore(p, 20) >= RULE_SCORE],
+  ['demo', '金融庁に登録された会社のデモ口座で1か月練習した'],
+  ['money', '生活費とは別の、なくなっても困らないお金だけを使うと決めた'],
+  ['limit', '1回の損失を資金の1〜2%までと決めて書き出した'],
+  ['rules', '入る条件・損切り・利確・見送る条件を紙に書いた'],
+  ['small', '最初は最小の取引単位から始めると決めた'],
+];
+const avgScore = (p, n) => {
+  const h = p.sim.history.slice(0, n);
+  return h.length ? Math.round(h.reduce((a, t) => a + t.score, 0) / h.length) : 0;
+};
+const yen = (v) => `${v < 0 ? '−' : v > 0 ? '+' : ''}${Math.abs(v).toLocaleString('ja-JP')}円`;
+
+function checklistCard() {
+  const rows = CHECKLIST.map(([id, label, auto]) => {
+    const ok = auto ? auto(progress) : !!progress.checklist[id];
+    const mark = el('span', { class: `check ${ok ? 'on' : ''}`, 'aria-hidden': 'true' }, ok ? '✔' : '');
+    if (auto) return el('li', { class: 'check-row auto' }, mark, el('span', {}, label, el('small', {}, '（自動で判定）')));
+    return el('li', {}, el('button', { class: 'check-row', role: 'checkbox', 'aria-checked': String(ok), onclick: () => {
+      progress = { ...progress, checklist: { ...progress.checklist, [id]: !ok } };
+      save();
+      play('tap');
+      home();
+    } }, mark, el('span', {}, label)));
+  });
+  const n = CHECKLIST.filter(([id, , auto]) => (auto ? auto(progress) : progress.checklist[id])).length;
+  return el('section', { class: 'card' },
+    el('div', { class: 'card-head' }, el('strong', {}, '本番前チェックリスト'), el('small', {}, `${n}/${CHECKLIST.length}`)),
+    el('div', { class: 'qbar' }, el('i', { style: `width:${(n / CHECKLIST.length) * 100}%` })),
+    el('ul', { class: 'checklist' }, ...rows),
+    el('p', { class: 'small' }, '全部そろっても、損をしないとは限らないでやんす。小さく始めて、ルールを守り続けることが一番の守りでやんす。'));
+}
+
+function simView() {
+  const { balance, history } = progress.sim;
+  return [
+    el('h1', { class: 'page-title' }, '実戦道場'),
+    speaker('normal', '架空のお金と架空の値動きで練習する場所でやんす。もうけより「ルールを守れたか」で点がつくでやんす！'),
+    el('div', { class: 'tiles' },
+      ...[['💴', `${balance.toLocaleString('ja-JP')}円`, '仮想資金'], ['🧮', history.length, '取引回数'],
+        ['🛡️', history.length ? `${avgScore(progress, 10)}点` : '—', '規律スコア（直近10回）'], ['🥋', progress.stats.ruleTrades, 'ルールを守れた回数']]
+        .map(([emo, value, label]) => el('div', { class: 'tile card' }, el('span', { class: 'emo', 'aria-hidden': 'true' }, emo),
+          el('div', {}, el('b', {}, String(value)), el('small', {}, label))))),
+    el('button', { class: 'btn primary wide', onclick: newTrade }, '模擬トレードを始める'),
+    balance < 50000 ? el('button', { class: 'btn ghost wide', onclick: () => { progress = resetSim(progress); save(); home(); } }, '仮想資金を10万円に戻す') : null,
+    history.length ? el('section', { class: 'card history' },
+      el('strong', {}, '最近の取引'),
+      el('ul', {}, ...history.slice(0, 5).map((t) => el('li', {},
+        el('span', {}, t.day.slice(5).replace('-', '/')),
+        el('b', { class: t.pnl > 0 ? 'plus' : t.pnl < 0 ? 'minus' : '' }, t.pnl === 0 ? '±0円' : yen(t.pnl)),
+        el('span', { class: t.score >= RULE_SCORE ? 'plus' : 'minus' }, `${t.score}点`))))) : null,
+    checklistCard(),
+    el('p', { class: 'note' }, '練習用の架空の値動きです。実際の相場や将来の値動きとは関係ありません。'),
+  ];
+}
+
+function tradeChart(candles, { entry, sl, tp } = {}) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const W = 320;
+  const H = 200;
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('class', 'trade-chart');
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `架空のドル円のチャート。最新の値段は${candles.at(-1).close.toFixed(3)}円`);
+  const add = (tag, attrs, text) => {
+    const n = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    if (text) n.textContent = text;
+    svg.append(n);
+    return n;
+  };
+  const total = SHOWN + 30;
+  const levels = [entry, sl, tp].filter((v) => v != null);
+  const lo = Math.min(...candles.map((c) => c.low), ...levels);
+  const hi = Math.max(...candles.map((c) => c.high), ...levels);
+  const pad = (hi - lo) * 0.08 || 0.1;
+  const y = (v) => 10 + ((hi + pad - v) / (hi - lo + pad * 2)) * (H - 20);
+  const step = (W - 44) / total;
+  const x = (i) => 4 + i * step + step / 2;
+  add('line', { x1: x(SHOWN - 0.5), x2: x(SHOWN - 0.5), y1: 0, y2: H, class: 'now-line' });
+  candles.forEach((c, i) => {
+    const up = c.close >= c.open;
+    add('line', { x1: x(i), x2: x(i), y1: y(c.high), y2: y(c.low), class: up ? 'up' : 'down' });
+    add('rect', { x: x(i) - step * 0.35, width: step * 0.7, y: y(Math.max(c.open, c.close)), height: Math.max(Math.abs(y(c.open) - y(c.close)), 1), class: up ? 'up' : 'down' });
+  });
+  const m = sma(candles);
+  add('polyline', { points: m.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(' '), class: 'sma' });
+  for (const [v, label, cls] of [[tp, '利確', 'tp'], [sl, '損切り', 'sl'], [entry, '約定', 'entry']]) {
+    if (v == null) continue;
+    add('line', { x1: 0, x2: W - 40, y1: y(v), y2: y(v), class: `lv ${cls}` });
+    add('text', { x: W - 38, y: y(v) + 4, class: `lv-text ${cls}` }, label);
+  }
+  add('text', { x: W - 38, y: 12, class: 'axis' }, hi.toFixed(2));
+  add('text', { x: W - 38, y: H - 4, class: 'axis' }, lo.toFixed(2));
+  return svg;
+}
+
+function seg(label, options, value, onPick) {
+  const buttons = options.map(([v, text]) => el('button', { class: 'seg-btn', 'aria-pressed': String(v === value), onclick: () => {
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === v)));
+    play('tap');
+    onPick(v);
+  } }, text));
+  return el('div', { class: 'seg-group', role: 'group', 'aria-label': label }, el('span', { class: 'seg-label' }, label), el('div', { class: 'seg' }, ...buttons));
+}
+
+function newTrade() {
+  const candles = makeCandles(Math.floor(Math.random() * 1e9));
+  const t = { shown: candles.slice(0, SHOWN), hidden: candles.slice(SHOWN), side: null, units: 1000, slPips: 0, tpPips: 0 };
+  const chartBox = el('div', { class: 'chart-box' });
+  const risk = el('div', { class: 'risk card', 'aria-live': 'polite' });
+  const entryBtn = el('button', { class: 'btn primary wide', disabled: true, onclick: () => enter(t) }, 'エントリー');
+  const last = t.shown.at(-1).close;
+  const preview = () => {
+    const dir = t.side === 'sell' ? -1 : 1;
+    const entry = t.side ? (t.side === 'buy' ? last + 0.002 : last) : null;
+    chartBox.replaceChildren(tradeChart(t.shown, entry == null ? {} : {
+      entry, sl: t.slPips ? entry - dir * t.slPips * PIP : null, tp: t.tpPips ? entry + dir * t.tpPips * PIP : null,
+    }));
+    entryBtn.disabled = !t.side;
+    if (!t.side) {
+      risk.replaceChildren(el('p', {}, '買うか売るかを選ぶと、最大の損失と目標の利益がここに出るでやんす。'));
+      return;
+    }
+    const loss = t.slPips ? Math.round(t.slPips * PIP * t.units) : null;
+    const pct = loss == null ? null : Math.round((loss / progress.sim.balance) * 1000) / 10;
+    const gain = t.tpPips ? Math.round(t.tpPips * PIP * t.units) : null;
+    risk.replaceChildren(
+      el('div', { class: `risk-row ${loss == null || pct > 2 ? 'warn' : 'safe'}` }, el('span', {}, '最大の損失'),
+        el('b', {}, loss == null ? '決まっていない ⚠️' : `${loss.toLocaleString('ja-JP')}円（資金の${pct.toFixed(1)}%）`)),
+      el('div', { class: 'risk-row' }, el('span', {}, '目標の利益'), el('b', {}, gain == null ? '決まっていない' : `${gain.toLocaleString('ja-JP')}円`)),
+      loss != null && gain != null ? el('div', { class: `risk-row ${gain >= loss ? 'safe' : 'warn'}` }, el('span', {}, 'リスクリワード'), el('b', {}, `1 : ${(gain / loss).toFixed(1)}`)) : null);
+  };
+  const hint = el('p', { class: 'bubble' }, '点線は20本の移動平均線でやんす。流れを見て、買う・売る・見送るを決めるでやんす。');
+  show(
+    el('div', { class: 'lesson-top' },
+      el('button', { class: 'icon-btn', 'aria-label': '実戦道場にもどる', onclick: home }, '✕'),
+      el('h1', { class: 'top-title' }, 'USD/JPY（架空）'),
+      el('span', { class: 'pill' }, `${last.toFixed(3)}円`)),
+    chartBox,
+    el('div', { class: 'speaker' }, mascot('normal'), hint),
+    seg('方向', [['buy', '買い'], ['sell', '売り']], null, (v) => { t.side = v; preview(); }),
+    seg('数量', [[1000, '1,000通貨'], [5000, '5,000'], [10000, '1万']], t.units, (v) => { t.units = v; preview(); }),
+    seg('損切り', [[0, 'なし'], [10, '10pips'], [20, '20'], [30, '30'], [50, '50']], t.slPips, (v) => { t.slPips = v; preview(); }),
+    seg('利確', [[0, 'なし'], [10, '10pips'], [20, '20'], [40, '40'], [60, '60']], t.tpPips, (v) => { t.tpPips = v; preview(); }),
+    risk,
+    footer(entryBtn, el('button', { class: 'btn ghost wide', onclick: () => pass(t) }, '今回は見送る')));
+  preview();
+}
+
+function reveal(t, upto, levels, done) {
+  const box = app.querySelector('.chart-box');
+  let k = 0;
+  const step = () => {
+    k++;
+    box.replaceChildren(tradeChart([...t.shown, ...t.hidden.slice(0, k)], levels));
+    if (k <= upto) setTimeout(step, 70);
+    else done();
+  };
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    box.replaceChildren(tradeChart([...t.shown, ...t.hidden.slice(0, upto + 1)], levels));
+    done();
+  } else step();
+}
+
+function enter(t) {
+  app.querySelectorAll('.seg-btn, .lesson-foot .btn').forEach((b) => { b.disabled = true; });
+  const order = { side: t.side, units: t.units, slPips: t.slPips, tpPips: t.tpPips };
+  const res = runTrade(order, t.shown, t.hidden);
+  const rules = judgeRules(order, { balance: progress.sim.balance, slope: trendOf(t.shown) });
+  play('tap');
+  reveal(t, res.at, { entry: res.entry, sl: res.sl, tp: res.tp }, () => {
+    const xp = tradeXp(rules.score);
+    const { earned, rankUp } = commit(recordTrade(progress, { pnl: res.pnl, score: rules.score, xp }));
+    const reasons = { sl: '損切りで決済', tp: '利確で決済', slip: '急変で損切りを飛び越えて決済（スリッページ）', time: '30本たったので決済' };
+    tradeResult(rules, xp, earned, rankUp,
+      el('p', { class: 'trade-pnl' }, el('span', {}, reasons[res.reason]), el('b', { class: res.pnl > 0 ? 'plus' : res.pnl < 0 ? 'minus' : '' }, yen(res.pnl))));
+  });
+}
+
+function pass(t) {
+  app.querySelectorAll('.seg-btn, .lesson-foot .btn').forEach((b) => { b.disabled = true; });
+  const flat = trendWord(trendOf(t.shown)) === 'flat';
+  const score = flat ? 100 : RULE_SCORE;
+  const rules = { score, checks: [{ ok: true, label: '見送りを選んだ', tip: flat ? '流れがはっきりしない場面での見送りは、立派な判断でやんす。' : '見送りもルールのうちでやんす。流れは出ていたので、条件に合えば小さく入る練習もしてみるでやんす。' }] };
+  reveal(t, t.hidden.length - 1, {}, () => {
+    const xp = tradeXp(score);
+    const { earned, rankUp } = commit(recordTrade(progress, { pnl: 0, score, xp }));
+    tradeResult(rules, xp, earned, rankUp, el('p', { class: 'trade-pnl' }, el('span', {}, '見送ったので損益なし'), el('b', {}, '±0円')));
+  });
+}
+
+function tradeResult(rules, xp, earned, rankUp, pnlLine) {
+  const good = rules.score >= RULE_SCORE;
+  play(good ? 'right' : 'wrong');
+  if (good) confetti(40);
+  app.querySelector('.speaker .mascot').replaceWith(mascot(good ? 'happy' : 'sad', good ? 'jump' : 'shake'));
+  const foot = app.querySelector('.lesson-foot');
+  foot.className = `lesson-foot sheet ${good ? 'right' : 'bad'}`;
+  foot.replaceChildren(...[
+    el('div', { class: 'sheet-head', role: 'status' },
+      el('span', { class: 'sheet-icon', 'aria-hidden': 'true' }, good ? '✔' : '✖'),
+      el('strong', {}, `規律スコア ${rules.score}点`),
+      el('span', { class: 'combo' }, `+${xp}XP`)),
+    pnlLine,
+    el('ul', { class: 'rule-list' }, ...rules.checks.map((c) => el('li', { class: c.ok ? 'ok' : 'ng' },
+      el('b', {}, `${c.ok ? '✔' : '✖'} ${c.label}`), c.ok ? null : el('small', {}, c.tip), c.ok && c.id == null ? el('small', {}, c.tip) : null))),
+    el('p', { class: 'small' }, good ? '勝ち負けに関係なく、ルールを守れたことが一番の収穫でやんす。' : '結果がプラスでも、ルールを外れた取引は本番では大きな損につながりやすいでやんす。'),
+    rewards(earned, rankUp),
+    el('button', { class: `btn wide ${good ? 'ok' : 'ng'}`, onclick: home }, 'つづける')].filter(Boolean));
+  foot.querySelector('.btn').focus({ preventScroll: true });
+}
+
+// ---------- レッスン ----------
+
+function lessonSheet(lesson, done) {
+  const close = () => dlg.remove();
+  const dlg = el('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-title',
+    onclick: (e) => { if (e.target === dlg) close(); },
+    onkeydown: (e) => { if (e.key === 'Escape') close(); } },
+  el('div', { class: 'dialog lesson-sheet' },
+    el('p', { class: 'kind' }, UNIT_OF.get(lesson.id)),
+    el('h2', { id: 'sheet-title' }, lesson.title),
+    el('p', {}, `${lesson.questions.length}問${done ? '・クリア済み' : ''}`),
+    el('button', { class: 'btn wide', onclick: () => showTips(lesson) }, done ? '📖 ポイントを読み直す' : '📖 まずポイントを読む'),
+    el('button', { class: 'btn primary wide', onclick: () => start(lesson.questions, lesson.id) }, done ? 'もう一度' : 'スタート')));
+  app.append(dlg);
+  dlg.querySelector('.btn.primary').focus();
+}
+
+function showTips(lesson) {
+  const tips = lesson.tips ?? lesson.guide;
   show(
     el('div', { class: 'lesson-top' },
       el('button', { class: 'icon-btn', 'aria-label': 'ホームにもどる', onclick: home }, '✕'),
       el('h1', { class: 'top-title' }, lesson.title)),
-    speaker('normal', 'まずは手順を読むでやんす。読んだら問題に挑戦！'),
-    el('ol', { class: 'steps' }, ...lesson.guide.map((line) => el('li', { class: 'card' }, line.replace(/^\d+\.\s*/, '')))),
-    el('p', { class: 'note' }, '非公式の学習メモです（2026年12月に公式サイトの検索結果をもとに作成）。画面や条件は変わるため、',
+    speaker('normal', 'まずはポイントを読むでやんす。読んだら問題に挑戦！'),
+    el('ol', { class: 'steps' }, ...tips.map((line) => el('li', { class: 'card' }, line.replace(/^\d+\.\s*/, '')))),
+    lesson.guide ? el('p', { class: 'note' }, '非公式の学習メモです（2026年12月に公式サイトの検索結果をもとに作成）。画面や条件は変わるため、',
       el('a', { href: 'https://manual.click-sec.com/click_cfd_app-order-new/', target: '_blank', rel: 'noopener' }, '公式の操作マニュアル'),
-      'で確認してください。'),
+      'で確認してください。') : null,
     footer(el('button', { class: 'btn primary wide', onclick: () => start(lesson.questions, lesson.id) }, '問題に挑戦')));
 }
 
@@ -408,8 +706,9 @@ function complete() {
   const fixed = s.lessonId ? [] : [...s.ids].filter((id) => !s.wrong.has(id));
   const streakBefore = currentStreak(progress);
   const goalBefore = todayXp(progress) >= DAILY_GOAL;
-  progress = finishSession(progress, { lessonId: s.lessonId, xp, wrong: [...s.wrong], fixed });
-  save();
+  const { earned, rankUp } = commit(finishSession(progress, {
+    lessonId: s.lessonId, xp, wrong: [...s.wrong], fixed, correct: s.firstTry, perfect, reviewed: s.lessonId ? 0 : s.total,
+  }));
   const streak = currentStreak(progress);
   const secs = Math.round((Date.now() - s.started) / 1000);
   const xpEl = el('b', {}, '+0');
@@ -423,7 +722,8 @@ function complete() {
         stat('正答率', el('b', {}, `${Math.round((s.firstTry / s.total) * 100)}%`), '--ok-text'),
         stat('タイム', el('b', {}, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`), '--accent-text')),
       streak > streakBefore ? el('div', { class: 'streak-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🔥'), `${streak}日連続！`) : null,
-      !goalBefore && todayXp(progress) >= DAILY_GOAL ? el('div', { class: 'streak-card goal-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🎯'), '今日の目標達成！') : null),
+      !goalBefore && todayXp(progress) >= DAILY_GOAL ? el('div', { class: 'streak-card goal-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🎯'), '今日の目標達成！') : null,
+      rewards(earned, rankUp)),
     footer(el('button', { class: 'btn primary wide', onclick: home }, 'つづける')));
   play('complete');
   confetti();
@@ -433,8 +733,7 @@ function complete() {
 function failed() {
   const s = session;
   const lesson = LESSONS.find((l) => l.id === s.lessonId);
-  progress = { ...progress, mistakes: [...new Set([...progress.mistakes, ...s.wrong])] };
-  save();
+  commit({ ...progress, mistakes: [...new Set([...progress.mistakes, ...s.wrong])] });
   show(
     el('section', { class: 'result' },
       mascot('sad', 'shake'),
@@ -448,7 +747,7 @@ function failed() {
 // ---------- 解説の下の「もっと簡単に」「別の例えで」「チャートで見る」 ----------
 
 function helpPanel(q) {
-  const help = helpFor(q.id);
+  const help = helpFor(q);
   if (!help) return null;
   const out = el('div', { class: 'help-out', 'aria-live': 'polite' });
   const likeView = () => [hobbyChips(() => out.replaceChildren(...likeView())), el('p', {}, help.like[hobby])];

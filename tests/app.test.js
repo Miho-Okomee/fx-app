@@ -53,7 +53,7 @@ test('数値入力は全角とカンマを許容する', () => {
 });
 
 test('全問題に「簡単に」と「別の例え」がある', () => {
-  for (const q of LESSONS.flatMap((l) => l.questions)) assert.ok(helpFor(q.id), q.id);
+  for (const q of LESSONS.flatMap((l) => l.questions)) assert.ok(helpFor(q), q.id);
   for (const [key, c] of Object.entries(CONCEPTS)) {
     assert.ok(c.easy, key);
     assert.equal(c.like.length, HOBBIES.length, key);
@@ -67,4 +67,62 @@ test('たぬ吉の表情がすべて描ける', () => {
     assert.ok(svg.startsWith('<svg') && svg.includes('class="bob"'), mood);
     assert.ok(!svg.includes('undefined') && !svg.includes('NaN'), mood);
   }
+});
+
+test('問題は全部で500問', () => {
+  assert.equal(LESSONS.flatMap((l) => l.questions).length, 500);
+});
+
+import { upgrade, rankFor, dailyQuests, claimQuests, recordTrade, awardBadges, QUEST_BONUS } from '../src/logic.js';
+import { makeCandles, runTrade, judgeRules, SHOWN } from '../src/sim.js';
+
+test('古い保存データも読み込める', () => {
+  const p = upgrade({ xp: 50, streak: 2, lastDay: '2026-12-01', todayXp: 0, done: ['a'], mistakes: [] });
+  assert.equal(p.stats.maxStreak, 2);
+  assert.equal(p.sim.balance, 100000);
+});
+
+test('段位', () => {
+  assert.equal(rankFor(0).name, '見習い');
+  assert.equal(rankFor(100).name, '白帯');
+  assert.equal(rankFor(99999).name, '黒帯');
+  assert.equal(rankFor(99999).next, null);
+});
+
+test('クエストを全部終えるとごほうびは1日1回', () => {
+  const now = new Date(2026, 11, 5, 12);
+  let p = finishSession(newProgress(), { lessonId: 'a', xp: 30, perfect: true, correct: 5 }, now);
+  p = recordTrade(p, { pnl: -500, score: 100, xp: 10 }, now);
+  assert.ok(dailyQuests(p, now).every((q) => q.done));
+  const before = p.xp;
+  p = claimQuests(p, now);
+  assert.equal(p.xp, before + QUEST_BONUS);
+  assert.equal(claimQuests(p, now).xp, p.xp);
+  assert.equal(p.sim.balance, 99500);
+  assert.equal(p.stats.ruleTrades, 1);
+});
+
+test('バッジは一度だけ付く', () => {
+  const p = finishSession(newProgress(), { lessonId: 'a', xp: 10 });
+  const first = awardBadges(p, { lessons: 10 });
+  assert.deepEqual(first.earned.map((b) => b.id), ['first']);
+  assert.equal(awardBadges(first.progress, { lessons: 10 }).earned.length, 0);
+});
+
+test('模擬トレード: 損切りと利確、規律スコア', () => {
+  const shown = [{ open: 150, high: 150, low: 150, close: 150 }];
+  const down = [{ open: 150, high: 150.05, low: 149.7, close: 149.75 }];
+  const buy = runTrade({ side: 'buy', units: 10000, slPips: 20, tpPips: 40 }, shown, down);
+  assert.equal(buy.reason, 'sl');
+  assert.equal(buy.pnl, -2000);
+  const up = [{ open: 150, high: 150.5, low: 149.99, close: 150.4 }];
+  assert.equal(runTrade({ side: 'buy', units: 10000, slPips: 20, tpPips: 40 }, shown, up).pnl, 4000);
+  const gap = [{ open: 149.5, high: 149.6, low: 149.4, close: 149.5 }];
+  const slip = runTrade({ side: 'buy', units: 10000, slPips: 20, tpPips: 40 }, shown, gap);
+  assert.equal(slip.reason, 'slip');
+  assert.ok(slip.pnl < -2000);
+  assert.equal(judgeRules({ side: 'buy', units: 10000, slPips: 20, tpPips: 40 }, { balance: 100000, slope: 0.1 }).score, 100);
+  assert.equal(judgeRules({ side: 'buy', units: 10000, slPips: 0, tpPips: 40 }, { balance: 100000, slope: 0.1 }).score, 20);
+  assert.equal(makeCandles(7).length, SHOWN + 30);
+  assert.deepEqual(makeCandles(7), makeCandles(7));
 });
