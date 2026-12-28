@@ -1,8 +1,8 @@
 // レッスン前の図解(SVG)。色は画面のテーマ変数を使う
 const svg = (body, label, h = 190) =>
   `<svg class="fig" viewBox="0 0 320 ${h}" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
-const t = (x, y, s, { size = 13, color = '--text', weight = 800, anchor = 'middle' } = {}) =>
-  `<text x="${x}" y="${y}" text-anchor="${anchor}" style="fill:var(${color});font-size:${size}px;font-weight:${weight}">${s}</text>`;
+const t = (x, y, s, { size = 13, color = '--text', weight = 800, anchor = 'middle', halo = false } = {}) =>
+  `<text x="${x}" y="${y}" text-anchor="${anchor}" style="fill:var(${color});font-size:${size}px;font-weight:${weight}${halo ? ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round' : ''}">${s}</text>`;
 const coin = (x, y, s, color) =>
   `<circle cx="${x}" cy="${y}" r="30" style="fill:var(${color})"/><text x="${x}" y="${y + 8}" text-anchor="middle" style="fill:#fff;font-size:24px;font-weight:900">${s}</text>`;
 const dot = (x, y, color) => `<circle cx="${x}" cy="${y}" r="7" style="fill:var(${color});stroke:var(--card);stroke-width:3"/>`;
@@ -92,13 +92,13 @@ const KINDS = {
     const hi = Math.max(...points, ...levels.map((l) => l[0]));
     const x = (i) => 24 + (i * 222) / Math.max(points.length - 1, 1); // 右側は水準の文字用にあける
     const y = (v) => 140 - ((v - lo) / (hi - lo || 1)) * 95;
-    let body = levels.map(([v, l]) => dash(14, y(v), 252, y(v)) + (l ? t(256, y(v) + 4, esc(l), { anchor: 'start', size: 11, color: '--sub', weight: 700 }) : '')).join('');
+    let body = levels.map(([v, l]) => dash(14, y(v), 252, y(v)) + (l ? t(256, y(v) + 4, esc(l), { anchor: 'start', size: 11, color: '--sub', weight: 700, halo: true }) : '')).join('');
     body += line(points.map((v, i) => `${x(i)},${y(v)}`).join(' '), TONE[tone] ?? '--accent');
     for (const [i, l, tn = 'buy'] of marks) {
       const py = y(points[i]);
       const above = py > 90; // 下の方の点は上に、上の方の点は下に文字を置く
       const tx = Math.min(Math.max(x(i), 56), 214);
-      body += dot(x(i), py, TONE[tn]) + t(tx, above ? py - 14 : py + 24, esc(l), { color: TONE_TEXT[tn], size: 12 });
+      body += dot(x(i), py, TONE[tn]) + t(tx, above ? py - 14 : py + 24, esc(l), { color: TONE_TEXT[tn], size: 12, halo: true });
     }
     if (badge) {
       const [i, l, tn = 'good'] = badge;
@@ -138,6 +138,34 @@ const KINDS = {
     });
     if (caption) body += t(160, 168, esc(caption), { size: 12, color: '--sub', weight: 700 });
     return svg(body, label);
+  },
+  // candles: [[始値, 高値, 安値, 終値, 下の文字], ...] 1〜3本。annotate で1本目に4つの値段の名前を付ける
+  candle({ candles, annotate = false, caption }, label) {
+    const all = candles.flatMap((c) => c.slice(0, 4));
+    const lo = Math.min(...all);
+    const hi = Math.max(...all);
+    const y = (v) => 150 - ((v - lo) / (hi - lo || 1)) * 120;
+    const n = candles.length;
+    let body = '';
+    candles.forEach(([o, h, l, c, name], i) => {
+      const cx = annotate && n === 1 ? 110 : 160 + (i - (n - 1) / 2) * 130;
+      const up = c >= o;
+      const col = '--text'; // 問題のローソク足と同じ: 陽線は白抜き、陰線は塗りつぶし
+      body += `<line x1="${cx}" y1="${y(h)}" x2="${cx}" y2="${y(l)}" style="stroke:var(${col});stroke-width:3"/>`
+        + `<rect x="${cx - 22}" y="${y(Math.max(o, c))}" width="44" height="${Math.max(Math.abs(y(o) - y(c)), 3)}" rx="3" style="fill:var(${up ? '--card' : '--text'});stroke:var(${col});stroke-width:3"/>`;
+      if (name) body += t(cx, 172, esc(name), { size: 12, color: up ? '--ok-text' : '--ng-text' });
+      if (annotate && i === 0) {
+        const tag = (v, text, side) => {
+          const tx = side > 0 ? cx + 70 : cx - 70;
+          return `<line x1="${cx + side * 24}" y1="${y(v)}" x2="${tx - side * 4}" y2="${y(v)}" style="stroke:var(--sub);stroke-width:1.5;stroke-dasharray:3 3"/>`
+            + t(tx, y(v) + 4, esc(text), { size: 12, anchor: side > 0 ? 'start' : 'end', halo: true });
+        };
+        body += tag(h, '高値（一番高い）', 1) + tag(l, '安値（一番安い）', 1)
+          + tag(o, up ? '始値' : '始値', -1) + tag(c, '終値', -1);
+      }
+    });
+    if (caption) body += t(160, 188, esc(caption), { size: 12, color: '--sub', weight: 700 });
+    return svg(body, label, 196);
   },
   bars({ items, caption, unit = '' }, label) {
     const max = Math.max(...items.map((it) => Math.abs(it[1])));

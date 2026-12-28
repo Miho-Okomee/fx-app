@@ -37,5 +37,6 @@
 - `{ kind: 'boxes', items: [['小さい字', '大きい字', 'good'], ...], between: '→', sub: '...', caption: '...' }`（2〜3個）
 - `{ kind: 'flow', steps: [['📱', ['アプリを開く', '']], ...], caption: '...' }`（2〜4個）
 - `{ kind: 'bars', items: [['ラベル', 数値, 'good', '表示する文字'], ...], caption: '...' }`（2〜4本）
+- `{ kind: 'candle', candles: [[始値, 高値, 安値, 終値, '陽線'], ...], annotate: true, caption: '...' }`（1〜3本。annotate は1本だけのとき、4つの値段に名前を付ける）
 - 色（tone）：good 緑, bad 赤, buy 紫, sell 金, yen 橙, usd 緑, neutral 灰, warn 橙赤
 - 図の中の文字は短く（1つ12文字以内が目安）。
