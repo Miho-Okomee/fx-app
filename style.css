@@ -349,3 +349,9 @@ a { color:var(--accent-text); font-weight:700; }
 .recap-item { all:unset; cursor:pointer; font-weight:700; text-decoration:underline dotted 2px; text-decoration-color:var(--line-d); text-underline-offset:4px; }
 .recap li.weak .recap-item { color:var(--ng-text); text-decoration-color:var(--ng); }
 .recap li small { display:block; color:var(--ng-text); font-weight:700; }
+.recall-card h2 { margin:0 0 4px; font-size:1.05rem; }
+.recall-card .btn { margin-top:8px; }
+.recall-nudge { all:unset; box-sizing:border-box; display:flex; gap:12px; align-items:center; width:100%; cursor:pointer; background:var(--card); border:2px solid var(--accent); border-radius:20px; padding:12px 16px; margin-bottom:14px; }
+.recall-nudge > span:first-child { font-size:1.8rem; }
+.recall-nudge b { display:block; color:var(--accent-text); }
+.recall-nudge span span, .recall-nudge > span:last-child { font-size:.88rem; }

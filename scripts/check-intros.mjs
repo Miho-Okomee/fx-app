@@ -1,6 +1,7 @@
 // 図解ページとかみくだいた解説の形をチェックする: node scripts/check-intros.mjs src/intros/u1.js
 import { renderFig } from '../src/figs.js';
-import { LESSONS } from '../src/lessons.js';
+import { LESSONS, introsReady } from '../src/lessons.js';
+await introsReady;
 
 const file = process.argv[2];
 const { INTROS, EXPLAIN, PATCH = {} } = await import(new URL(`../${file}`, import.meta.url));

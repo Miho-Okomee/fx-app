@@ -6,10 +6,11 @@ export const QUEST_BONUS = 15;
 export const newProgress = () => ({
   xp: 0, streak: 0, lastDay: null, todayXp: 0, done: [], mistakes: [],
   stats: { perfect: 0, correct: 0, reviewed: 0, maxStreak: 0, trades: 0, ruleTrades: 0 },
-  daily: { day: null, perfect: 0, trades: 0, claimed: false },
+  daily: { day: null, perfect: 0, trades: 0, claimed: false, recalled: 0 },
   sim: { balance: 100000, history: [] },
   checklist: {},
   badges: [],
+  recall: {}, // 問題ID → { box: 何回続けて思い出せたか, next: 次におさらいする日 }
 });
 
 // 古い保存データにも新しい項目を足して読み込む
@@ -18,6 +19,7 @@ export function upgrade(saved) {
   const p = { ...base, ...saved };
   p.stats = { ...base.stats, ...saved?.stats };
   p.daily = { ...base.daily, ...saved?.daily };
+  p.recall = { ...saved?.recall };
   p.sim = { ...base.sim, ...saved?.sim };
   p.checklist = { ...saved?.checklist };
   p.badges = [...(saved?.badges ?? [])];
@@ -45,7 +47,7 @@ export function todayXp(progress, now = new Date()) {
   return progress.lastDay === dayKey(now) ? progress.todayXp : 0;
 }
 
-const today = (progress, now) => (progress.daily.day === dayKey(now) ? progress.daily : { day: dayKey(now), perfect: 0, trades: 0, claimed: false });
+const today = (progress, now) => (progress.daily.day === dayKey(now) ? progress.daily : { day: dayKey(now), perfect: 0, trades: 0, claimed: false, recalled: 0 });
 
 // XPを足して、連続日数を更新する(レッスン・復習・模擬トレード・ごほうび共通)
 function addXp(progress, xp, now) {
@@ -61,8 +63,8 @@ function addXp(progress, xp, now) {
   };
 }
 
-export function finishSession(progress, { lessonId = null, xp, wrong = [], fixed = [], correct = 0, perfect = false, reviewed = 0 }, now = new Date()) {
-  const p = addXp(upgrade(progress), xp, now);
+export function finishSession(progress, { lessonId = null, xp, wrong = [], fixed = [], correct = 0, perfect = false, reviewed = 0, asked = [], recall = false }, now = new Date()) {
+  const p = scheduleRecall(addXp(upgrade(progress), xp, now), { asked, wrong }, now);
   const mistakes = new Set(p.mistakes.filter((id) => !fixed.includes(id)));
   wrong.forEach((id) => mistakes.add(id));
   const daily = today(p, now);
@@ -76,7 +78,7 @@ export function finishSession(progress, { lessonId = null, xp, wrong = [], fixed
       perfect: p.stats.perfect + (perfect && lessonId ? 1 : 0),
       reviewed: p.stats.reviewed + reviewed,
     },
-    daily: { ...daily, perfect: daily.perfect + (perfect && lessonId ? 1 : 0) },
+    daily: { ...daily, perfect: daily.perfect + (perfect && lessonId ? 1 : 0), recalled: (daily.recalled ?? 0) + (recall ? 1 : 0) },
   };
 }
 
@@ -185,3 +187,42 @@ export function bestPage(pages, text) {
   });
   return best;
 }
+
+// ---------- おさらい（間隔をあけて思い出す） ----------
+// 思い出せたら次は 1→3→7→14→30日後、思い出せなかったら翌日にもう一度
+export const RECALL_GAPS = [1, 3, 7, 14, 30];
+export const RECALL_SIZE = 5;
+
+function addDays(now, n) {
+  const d = new Date(now);
+  d.setDate(d.getDate() + n);
+  return dayKey(d);
+}
+
+export function scheduleRecall(progress, { asked = [], wrong = [] }, now = new Date()) {
+  const recall = { ...progress.recall };
+  const missed = new Set(wrong);
+  for (const id of asked) {
+    const box = missed.has(id) ? 0 : Math.min((recall[id]?.box ?? -1) + 1, RECALL_GAPS.length - 1);
+    recall[id] = { box, next: addDays(now, RECALL_GAPS[box]) };
+  }
+  return { ...progress, recall };
+}
+
+// 今日おさらいする問題（予定日が古い順）。記録のないクリア済みレッスンの問題も対象
+export function dueRecall(progress, lessons, now = new Date(), size = RECALL_SIZE) {
+  const today = dayKey(now);
+  const due = [];
+  for (const l of lessons) {
+    if (!progress.done.includes(l.id)) continue;
+    for (const q of l.questions) {
+      const r = progress.recall?.[q.id];
+      if (!r || r.next <= today) due.push([r?.next ?? '', q]);
+    }
+  }
+  due.sort((a, b) => a[0].localeCompare(b[0]));
+  return { count: due.length, questions: due.slice(0, size).map(([, q]) => q) };
+}
+
+// 今日のおさらいを1回やったか（ホームのお知らせを消すため）
+export const recalledToday = (progress, now = new Date()) => (today(upgrade(progress), now).recalled ?? 0) > 0;

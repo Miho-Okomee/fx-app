@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS } from '../src/lessons.js';
+import { LESSONS, introsReady } from '../src/lessons.js';
+await introsReady;
 import { HOBBIES, CONCEPTS, helpFor } from '../src/help.js';
 import { mascotSVG } from '../src/mascot.js';
 import { newProgress, finishSession, currentStreak, todayXp, isUnlocked, parseNumber } from '../src/logic.js';
@@ -146,7 +147,6 @@ test('毎日のお知らせ: 今日勉強したら今日の分は出さない', 
 
 test('解説の「図で見なおす」は、問題に合う説明ページを開く', async () => {
   const { bestPage } = await import('../src/logic.js');
-  const { LESSONS } = await import('../src/lessons.js');
   const lesson = LESSONS.find((l) => l.id === 'what-is-fx');
   const page = (id) => {
     const q = lesson.questions.find((x) => x.id === id);
@@ -168,4 +168,31 @@ test('用語は文章の中で見つかり、長い言葉が優先される', as
   const words = GLOSSARY.flatMap((e) => [e.term, ...(e.also ?? [])]);
   assert.equal(new Set(words).size, words.length, '用語が重複していない');
   assert.ok(GLOSSARY.every((e) => e.short && (!e.lesson || ids.has(e.lesson))));
+});
+
+test('おさらいは、思い出せたら間隔をのばし、まちがえたら翌日にもどす', async () => {
+  const { scheduleRecall, dueRecall } = await import('../src/logic.js');
+  const day = (n) => new Date(2026, 0, 1 + n, 12);
+  const lessons = [{ id: 'L', questions: [{ id: 'q1' }, { id: 'q2' }] }];
+  let p = { ...newProgress(), done: ['L'] };
+  assert.equal(dueRecall(p, lessons, day(0)).count, 2, '記録がなければクリア済みの問題はすぐ対象');
+  p = scheduleRecall(p, { asked: ['q1', 'q2'], wrong: ['q2'] }, day(0));
+  assert.deepEqual(p.recall.q1, { box: 0, next: '2026-01-02' });
+  p = scheduleRecall(p, { asked: ['q1'] }, day(1));
+  assert.equal(p.recall.q1.next, '2026-01-05', '2回目は3日後');
+  assert.deepEqual(dueRecall(p, lessons, day(1)).questions.map((q) => q.id), ['q2']);
+  p = scheduleRecall(p, { asked: ['q1'], wrong: ['q1'] }, day(4));
+  assert.equal(p.recall.q1.next, '2026-01-06', 'まちがえたら翌日');
+  assert.equal(dueRecall({ ...p, done: [] }, lessons, day(9)).count, 0, '未クリアのレッスンは対象外');
+});
+
+test('index.html と sw.js が、アプリの読み込むモジュールをすべて知っている', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { moduleGraph } = await import('../scripts/preload.mjs');
+  const html = readFileSync('index.html', 'utf8');
+  const sw = readFileSync('sw.js', 'utf8');
+  for (const f of moduleGraph()) {
+    if (f !== 'src/app.js' && !f.startsWith('src/intros/')) assert.ok(html.includes(`href="${f}"`), `index.html に ${f} の modulepreload がない（node scripts/preload.mjs）`);
+    assert.ok(sw.includes(`'${f}'`), `sw.js の FILES に ${f} がない`);
+  }
 });

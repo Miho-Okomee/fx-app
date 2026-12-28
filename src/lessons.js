@@ -439,19 +439,21 @@ const BASE = [
   },
 ];
 
-import { INTROS, EXPLAIN, PATCH } from './intros/index.js';
-
 export const UNITS = [...BASE, ...A.UNITS, ...B.UNITS, ...C.UNITS, ...D.UNITS, ...E.UNITS];
 export const LESSONS = UNITS.flatMap((u) => u.lessons);
 
-// 図解ページと、かみくだいた解説(src/intros/)を各レッスンに付ける
-for (const lesson of LESSONS) {
-  lesson.intro ??= INTROS[lesson.id];
-  for (const q of lesson.questions) {
-    Object.assign(q, PATCH[q.id]); // 問題文や選択肢の言いかえ(答えの位置は変えない)
-    if (EXPLAIN[q.id]) q.explain = EXPLAIN[q.id];
+// 図解ページと、かみくだいた解説(src/intros/)を各レッスンに付ける。
+// いちばん大きいデータなので、ホーム画面の表示を待たせないよう後から読み込む。
+// レッスンや問題を開く前に、かならず introsReady を待つこと。
+export const introsReady = import('./intros/index.js').then(({ INTROS, EXPLAIN, PATCH }) => {
+  for (const lesson of LESSONS) {
+    lesson.intro ??= INTROS[lesson.id];
+    for (const q of lesson.questions) {
+      Object.assign(q, PATCH[q.id]); // 問題文や選択肢の言いかえ(答えの位置は変えない)
+      if (EXPLAIN[q.id]) q.explain = EXPLAIN[q.id];
+    }
   }
-}
+});
 
 // レッスンに concept があれば、その中の問題の解説ボタンに使う
 for (const lesson of LESSONS) {

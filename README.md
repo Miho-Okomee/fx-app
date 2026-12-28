@@ -27,6 +27,8 @@ npm test
 ## 問題の追加
 基本のレッスンは `src/lessons.js`、ユニット6〜15は `src/units/a.js`〜`e.js`。IDと問題文は重複させない。
 各ユニットファイルは `node scripts/check-unit.mjs src/units/a.js` で形式を確認できる。
+図解ページとかみくだいた解説は `src/intros/` にあり、`node scripts/check-intros.mjs src/intros/u1.js` で確認できる（書き方は `docs/WRITING.md`）。
+新しいJSファイルを足したら `node scripts/preload.mjs` を実行し、`sw.js` の `FILES` にも足す（`npm test` が抜けを教えてくれる）。
 
 ## 注意
 学習用であり、投資の勧誘・助言ではありません。実戦道場の値動きは架空のもので、実際の相場とは関係ありません。どれだけ練習しても、実際の取引で損をしないとは限りません。制度や税金の記述は2026年時点のものです。

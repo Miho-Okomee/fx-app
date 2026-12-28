@@ -1,7 +1,12 @@
-import { UNITS, LESSONS } from './lessons.js';
+import { UNITS, LESSONS, introsReady } from './lessons.js';
+
+// 図解ページは後から届く。届く前にレッスンや問題を開こうとしたら、届いてから開く
+let introsLoaded = false;
+introsReady.then(() => { introsLoaded = true; });
+const afterIntros = (fn) => { toast('読みこみ中でやんす…'); introsReady.then(fn); };
 import { HOBBIES, helpFor } from './help.js';
 import {
-  bestPage,
+  bestPage, dueRecall, RECALL_SIZE, recalledToday,
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
@@ -256,7 +261,10 @@ function learnView() {
       el('div', { class: 'path' }, ...stops));
   });
 
-  return [greeting(), questsCard(), ...units, el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。')];
+  const due = dueRecall(progress, LESSONS);
+  const nudge = due.count && !recalledToday(progress) ? el('button', { class: 'card recall-nudge', onclick: () => { play('tap'); start(due.questions, null, 'recall'); } },
+    el('span', { 'aria-hidden': 'true' }, '🧠'), el('span', {}, el('b', {}, '今日のおさらい'), `前に習った問題を${Math.min(due.count, RECALL_SIZE)}問だけ。忘れる前に思い出すでやんす`)) : null;
+  return [greeting(), nudge, questsCard(), ...units, el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。')];
 }
 
 function reviewView() {
@@ -267,6 +275,7 @@ function reviewView() {
       ? `間違えた問題が${n}問あるでやんす。1回最大10問ずつ、やっつけるでやんす！`
       : 'ニガテな問題はゼロでやんす！レッスンで間違えた問題は、ここにたまるでやんす。'),
     n ? el('button', { class: 'btn primary wide', onclick: startReview }, `苦手を復習する（${Math.min(n, 10)}問）`) : null,
+    recallCard(),
     glossaryCard(),
   ];
 }
@@ -657,6 +666,7 @@ function tradeResult(rules, xp, earned, rankUp, pnlLine) {
 // ---------- レッスン ----------
 
 function lessonSheet(lesson, done) {
+  if (!introsLoaded) { afterIntros(() => lessonSheet(lesson, done)); return; }
   const close = () => dlg.remove();
   const dlg = el('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'sheet-title',
     onclick: (e) => { if (e.target === dlg) close(); },
@@ -673,6 +683,7 @@ function lessonSheet(lesson, done) {
 
 // 図解つきの説明を1ページずつ見せる
 function showIntro(lesson, i = 0) {
+  if (!introsLoaded) { afterIntros(() => showIntro(lesson, i)); return; }
   const pages = lesson.intro;
   const index = termsBefore(lesson.id);
   const seen = new Set();
@@ -697,6 +708,7 @@ function showIntro(lesson, i = 0) {
 }
 
 function showTips(lesson) {
+  if (!introsLoaded) { afterIntros(() => showTips(lesson)); return; }
   if (lesson.intro) {
     showIntro(lesson);
     return;
@@ -714,14 +726,30 @@ function showTips(lesson) {
     footer(el('button', { class: 'btn primary wide', onclick: () => start(lesson.questions, lesson.id) }, '問題に挑戦')));
 }
 
+// 今日のおさらい：クリアしたレッスンの問題を、忘れかけたころにもう一度
+function recallCard() {
+  const { count, questions } = dueRecall(progress, LESSONS);
+  if (!progress.done.length) {
+    return el('section', { class: 'card recall-card' }, el('h2', {}, '🧠 今日のおさらい'),
+      el('p', { class: 'small' }, 'レッスンをクリアすると、忘れかけたころに問題がもう一度出てくるでやんす。'));
+  }
+  return el('section', { class: 'card recall-card' },
+    el('h2', {}, '🧠 今日のおさらい'),
+    el('p', { class: 'small' }, count
+      ? `おさらい待ちが${count}問。思い出せた問題は、次は3日後・1週間後…と間をあけて出るでやんす。`
+      : '今日のおさらいは終わり！次の問題は、忘れかけたころに出てくるでやんす。'),
+    count ? el('button', { class: 'btn primary wide', onclick: () => start(questions, null, 'recall') }, `おさらいする（${Math.min(count, RECALL_SIZE)}問）`) : null);
+}
+
 function startReview() {
   const all = LESSONS.flatMap((l) => l.questions);
   start(shuffle(all.filter((q) => progress.mistakes.includes(q.id))).slice(0, 10), null);
 }
 
-function start(questions, lessonId) {
+function start(questions, lessonId, mode = lessonId ? 'lesson' : 'review') {
+  if (!introsLoaded) { afterIntros(() => start(questions, lessonId, mode)); return; }
   session = {
-    lessonId, queue: [...questions], total: questions.length, solved: 0, hearts: MAX_HEARTS,
+    lessonId, mode, queue: [...questions], total: questions.length, solved: 0, hearts: MAX_HEARTS,
     wrong: new Set(), ids: new Set(questions.map((q) => q.id)), combo: 0, firstTry: 0, started: Date.now(),
   };
   ask();
@@ -734,7 +762,7 @@ function ask() {
   s.bar = el('div', { class: 'bar', role: 'progressbar', 'aria-label': '進み具合', 'aria-valuemin': '0', 'aria-valuemax': String(s.total), 'aria-valuenow': String(s.solved) }, s.barFill);
   s.heartsEl = s.lessonId
     ? el('span', { class: 'hearts', title: 'ハート' }, el('span', { 'aria-hidden': 'true' }, '❤️'), el('b', {}, String(s.hearts)))
-    : el('span', { class: 'pill' }, '復習');
+    : el('span', { class: 'pill' }, s.mode === 'recall' ? 'おさらい' : '復習');
   s.speaker = el('div', { class: 'speaker' }, mascot('normal'), el('h2', { class: 'bubble question' }, q.q));
   const check = el('button', { class: 'btn primary wide', disabled: true }, 'チェックする');
   s.footer = footer(check);
@@ -899,12 +927,12 @@ function complete() {
   const streakBefore = currentStreak(progress);
   const goalBefore = todayXp(progress) >= DAILY_GOAL;
   const { earned, rankUp } = commit(finishSession(progress, {
-    lessonId: s.lessonId, xp, wrong: [...s.wrong], fixed, correct: s.firstTry, perfect, reviewed: s.lessonId ? 0 : s.total,
+    lessonId: s.lessonId, xp, wrong: [...s.wrong], fixed, correct: s.firstTry, perfect, reviewed: s.lessonId ? 0 : s.total, asked: [...s.ids], recall: s.mode === 'recall',
   }));
   const streak = currentStreak(progress);
   const secs = Math.round((Date.now() - s.started) / 1000);
   const xpEl = el('b', {}, '+0');
-  const title = !s.lessonId ? '復習おわり！' : perfect ? 'ノーミスでクリア！' : 'レッスンクリア！';
+  const title = s.mode === 'recall' ? 'おさらいおわり！' : !s.lessonId ? '復習おわり！' : perfect ? 'ノーミスでクリア！' : 'レッスンクリア！';
   show(
     el('section', { class: 'result' },
       mascot('wow', 'jump'),
