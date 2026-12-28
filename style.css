@@ -316,3 +316,17 @@ a { color:var(--accent-text); font-weight:700; }
 .mini-intro p { margin:6px 0; }
 .mini-nav { display:flex; justify-content:space-between; gap:8px; margin-top:10px; }
 .mini-nav .help[disabled] { opacity:.4; }
+
+/* 用語：タップできる下線つきの言葉 */
+.term { all:unset; cursor:pointer; color:inherit; text-decoration:underline dotted 2px; text-decoration-color:var(--accent); text-underline-offset:4px; }
+.term:focus-visible { outline:2px solid var(--accent); border-radius:4px; }
+.term-sheet { text-align:left; max-height:88dvh; overflow-y:auto; }
+.term-sheet h2, .term-sheet .kind { text-align:left; }
+.term-sheet .term-short { color:var(--text); font-size:1.05rem; line-height:1.7; }
+.term-sheet .btn { margin-top:10px; }
+.glossary-card h2 { margin:0 0 4px; }
+.glossary-search { width:100%; box-sizing:border-box; margin:8px 0; padding:10px 12px; border:2px solid var(--line); border-radius:12px; font:inherit; background:var(--bg); color:var(--text); }
+.glossary { list-style:none; margin:0; padding:0; max-height:60dvh; overflow-y:auto; }
+.term-row { all:unset; box-sizing:border-box; display:block; width:100%; padding:10px 4px; border-bottom:1px solid var(--line); cursor:pointer; }
+.term-row b { display:block; color:var(--accent-text); }
+.term-row span { display:block; font-size:.88rem; color:var(--sub); }

@@ -6,6 +6,8 @@ import {
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
 import { renderFig } from './figs.js';
+import { GLOSSARY } from './glossary.js';
+import { termIndex, splitTerms } from './terms.js';
 import { reminderPlan, REMIND_DAYS, REMIND_BASE_ID, DEFAULT_TIME } from './remind.js';
 import { makeCandles, runTrade, judgeRules, tradeXp, trendOf, trendWord, sma, SHOWN, PIP } from './sim.js';
 import { mascot } from './mascot.js';
@@ -265,7 +267,58 @@ function reviewView() {
       ? `間違えた問題が${n}問あるでやんす。1回最大10問ずつ、やっつけるでやんす！`
       : 'ニガテな問題はゼロでやんす！レッスンで間違えた問題は、ここにたまるでやんす。'),
     n ? el('button', { class: 'btn primary wide', onclick: startReview }, `苦手を復習する（${Math.min(n, 10)}問）`) : null,
+    glossaryCard(),
   ];
+}
+
+// ---------- 用語集：問題と解説の中の言葉をタップすると意味が出る ----------
+const TERMS = termIndex(GLOSSARY);
+
+function rich(text, seen) {
+  return splitTerms(text, TERMS, seen).map((p) => (p.entry
+    ? el('button', { class: 'term', type: 'button', onclick: (e) => { e.stopPropagation(); play('tap'); termSheet(p.entry); } }, p.text)
+    : p.text));
+}
+
+function termSheet(entry) {
+  const close = () => { dlg.remove(); back?.focus(); };
+  const back = document.activeElement;
+  const lesson = entry.lesson && LESSONS.find((l) => l.id === entry.lesson);
+  const more = el('div', {});
+  const dlg = el('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'term-title',
+    onclick: (e) => { if (e.target === dlg) close(); },
+    onkeydown: (e) => { if (e.key === 'Escape') close(); } },
+  el('div', { class: 'dialog term-sheet' },
+    el('p', { class: 'kind' }, '📚 用語'),
+    el('h2', { id: 'term-title' }, entry.term),
+    entry.also?.length ? el('p', { class: 'small' }, `（${entry.also.join('・')}）`) : null,
+    el('p', { class: 'term-short' }, entry.short),
+    lesson?.intro ? el('button', { class: 'btn wide', onclick: (e) => {
+      e.currentTarget.remove();
+      more.replaceChildren(pageViewer(lesson, `${entry.term} ${entry.short}`, entry.term));
+    } }, `📖 図でくわしく（${lesson.title}）`) : null,
+    more,
+    el('button', { class: 'btn primary wide', onclick: close }, 'とじる')));
+  app.append(dlg);
+  dlg.querySelector('.btn.primary').focus();
+}
+
+function glossaryCard() {
+  const list = el('ul', { class: 'glossary' });
+  const sorted = [...GLOSSARY].sort((a, b) => (a.read ?? a.term).localeCompare(b.read ?? b.term, 'ja'));
+  const draw = (word = '') => {
+    const w = word.trim();
+    const hit = sorted.filter((e) => !w || [e.term, e.read ?? '', ...(e.also ?? [])].some((x) => x.includes(w)));
+    list.replaceChildren(...hit.map((e) => el('li', {},
+      el('button', { class: 'term-row', onclick: () => { play('tap'); termSheet(e); } }, el('b', {}, e.term), el('span', {}, e.short)))));
+    if (!hit.length) list.append(el('li', { class: 'small' }, '見つからないでやんす。別の言い方で探してみて！'));
+  };
+  draw();
+  return el('section', { class: 'card glossary-card' },
+    el('h2', {}, '📚 用語集'),
+    el('p', { class: 'small' }, `${GLOSSARY.length}語。問題や解説の中の下線つきの言葉も、タップすると意味が見られるでやんす。`),
+    el('input', { type: 'search', class: 'glossary-search', placeholder: '言葉でさがす（例：ロング）', 'aria-label': '用語をさがす', oninput: (e) => draw(e.target.value) }),
+    list);
 }
 
 function hobbyChips(onChange) {
@@ -766,6 +819,9 @@ function judge(q, ok) {
     s.heartsEl.classList.add('lost');
   }
   s.speaker.firstElementChild.replaceWith(mascot(ok ? 'happy' : 'sad', ok ? 'jump' : 'shake'));
+  // 答えたあとで、問題文の言葉もタップできるようにする（先に意味が見えると答えがわかってしまうため）
+  s.seen = new Set();
+  s.speaker.lastElementChild.replaceChildren(...rich(q.q, s.seen));
 
   const correct = q.type === 'ox' ? (q.answer ? '○' : '×')
     : q.type === 'choice' ? q.options[q.answer]
@@ -782,7 +838,7 @@ function judge(q, ok) {
       el('strong', {}, ok ? pick(PRAISE) : pick(CHEER)),
       ok && s.combo >= 3 ? el('span', { class: 'combo' }, `🔥 ${s.combo}連続正解`) : null),
     !ok && correct ? el('p', { class: 'answer' }, '正解：', el('b', {}, correct)) : null,
-    el('p', {}, q.explain),
+    el('p', {}, ...rich(q.explain, s.seen)),
     helpPanel(q),
     next].filter(Boolean));
   next.focus({ preventScroll: true });
@@ -857,9 +913,10 @@ function failed() {
 const LESSON_OF = new Map(LESSONS.flatMap((l) => l.questions.map((q) => [q.id, l])));
 
 // 解説の下で、そのレッスンの図解ページを開きなおす（いちばん関係の深いページから）
-function pageViewer(lesson, q) {
+function pageViewer(lesson, about, term) {
   const pages = lesson.intro;
-  let i = bestPage(pages, [q.q, q.explain, ...(q.options ?? []), ...(q.pairs ?? []).flat()].join(' '));
+  const titled = term ? pages.findIndex((p) => p.title.includes(term)) : -1;
+  let i = titled >= 0 ? titled : bestPage(pages, about);
   const box = el('div', { class: 'mini-intro' });
   const draw = () => {
     const p = pages[i];
@@ -885,7 +942,7 @@ function helpPanel(q) {
   const likeView = () => [hobbyChips(() => out.replaceChildren(...likeView())), el('p', {}, help.like[hobby])];
 
   const views = [
-    lesson?.intro && ['📖 図で見なおす', () => [pageViewer(lesson, q)]],
+    lesson?.intro && ['📖 図で見なおす', () => [pageViewer(lesson, [q.q, q.explain, ...(q.options ?? []), ...(q.pairs ?? []).flat()].join(' '))]],
     help && ['💡 もっと簡単に', () => [el('p', {}, help.easy)]],
     help && ['🔄 別の例えで', likeView],
     help?.chart && ['📊 チャートで見る', () => [lineChart(help.chart), el('p', {}, help.chart.caption),

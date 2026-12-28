@@ -156,3 +156,16 @@ test('解説の「図で見なおす」は、問題に合う説明ページを�
   assert.match(page('a3'), /円安/);
   assert.ok(LESSONS.every((l) => l.intro?.length >= 3), 'すべてのレッスンに図解ページがある');
 });
+
+test('用語は文章の中で見つかり、長い言葉が優先される', async () => {
+  const { termIndex, splitTerms } = await import('../src/terms.js');
+  const g = [{ term: '証拠金', short: 'a' }, { term: '必要証拠金', short: 'b' }, { term: 'ロング', short: 'c' }];
+  const parts = splitTerms('必要証拠金を入れてロング。ロング', termIndex(g));
+  assert.deepEqual(parts.map((p) => [p.text, p.entry?.short ?? null]),
+    [['必要証拠金', 'b'], ['を入れて', null], ['ロング', 'c'], ['。ロング', null]]);
+  const { GLOSSARY } = await import('../src/glossary.js').catch(() => ({ GLOSSARY: [] }));
+  const ids = new Set(LESSONS.map((l) => l.id));
+  const words = GLOSSARY.flatMap((e) => [e.term, ...(e.also ?? [])]);
+  assert.equal(new Set(words).size, words.length, '用語が重複していない');
+  assert.ok(GLOSSARY.every((e) => e.short && (!e.lesson || ids.has(e.lesson))));
+});
