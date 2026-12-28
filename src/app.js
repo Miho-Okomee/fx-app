@@ -274,8 +274,15 @@ function reviewView() {
 // ---------- 用語集：問題と解説の中の言葉をタップすると意味が出る ----------
 const TERMS = termIndex(GLOSSARY);
 
-function rich(text, seen) {
-  return splitTerms(text, TERMS, seen).map((p) => (p.entry
+const LESSON_POS = new Map(LESSONS.map((l, i) => [l.id, i]));
+// 説明ページでは、前のレッスンで習った言葉だけに下線（そのレッスンで習う言葉は本文で説明しているため）
+const termsBefore = (lessonId) => {
+  const here = LESSON_POS.get(lessonId) ?? 0;
+  return TERMS.filter(([, e]) => e.lesson && LESSON_POS.get(e.lesson) < here);
+};
+
+function rich(text, seen, index = TERMS) {
+  return splitTerms(text, index, seen).map((p) => (p.entry
     ? el('button', { class: 'term', type: 'button', onclick: (e) => { e.stopPropagation(); play('tap'); termSheet(p.entry); } }, p.text)
     : p.text));
 }
@@ -647,6 +654,8 @@ function lessonSheet(lesson, done) {
 // 図解つきの説明を1ページずつ見せる
 function showIntro(lesson, i = 0) {
   const pages = lesson.intro;
+  const index = termsBefore(lesson.id);
+  const seen = new Set();
   const page = pages[i];
   const last = i === pages.length - 1;
   show(
@@ -659,7 +668,7 @@ function showIntro(lesson, i = 0) {
     el('article', { class: 'card intro-page' },
       el('h2', {}, page.title),
       page.fig ? html(renderFig(page.fig, page.title) ?? '<span></span>') : null,
-      ...page.text.map((p) => el('p', {}, p)),
+      ...page.text.map((p) => el('p', {}, ...rich(p, seen, index))),
       page.ex ? el('div', { class: 'example' }, ...page.ex.split('\n').map((p) => el('p', {}, p))) : null,
       last && lesson.guide ? el('p', { class: 'small' }, el('a', { href: 'https://manual.click-sec.com/click_cfd_app-order-new/', target: '_blank', rel: 'noopener' }, '公式の操作マニュアルを開く')) : null),
     footer(el('div', { class: 'intro-nav' },
@@ -1003,7 +1012,7 @@ function candle({ open, close, high, low }) {
   };
   const up = close > open;
   add('line', { x1: 30, x2: 30, y1: 100 - high, y2: 100 - low, stroke: 'currentColor', 'stroke-width': 2 });
-  add('rect', { x: 18, width: 24, y: 100 - Math.max(open, close), height: Math.max(Math.abs(close - open), 1), fill: up ? 'var(--card)' : 'currentColor', stroke: 'currentColor', 'stroke-width': 2 });
+  add('rect', { x: 18, width: 24, y: 100 - Math.max(open, close), height: Math.max(Math.abs(close - open), 1), fill: up ? 'var(--candle-up)' : 'var(--candle-down)', stroke: 'currentColor', 'stroke-width': 2 });
   return svg;
 }
 

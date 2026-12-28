@@ -1,6 +1,9 @@
 // レッスン前の図解(SVG)。色は画面のテーマ変数を使う
 const svg = (body, label, h = 190) =>
   `<svg class="fig" viewBox="0 0 320 ${h}" role="img" aria-label="${label}" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+// 文字の幅のおおよそ（全角は1文字ぶん、半角は0.6文字ぶん）
+const textWidth = (s, size) => [...String(s)].reduce((w, c) => w + (c.charCodeAt(0) < 0x2000 ? 0.6 : 1), 0) * size;
+export const _textWidth = textWidth;
 const t = (x, y, s, { size = 13, color = '--text', weight = 800, anchor = 'middle', halo = false } = {}) =>
   `<text x="${x}" y="${y}" text-anchor="${anchor}" style="fill:var(${color});font-size:${size}px;font-weight:${weight}${halo ? ';paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round' : ''}">${s}</text>`;
 const coin = (x, y, s, color) =>
@@ -92,20 +95,43 @@ const KINDS = {
     const hi = Math.max(...points, ...levels.map((l) => l[0]));
     const x = (i) => 24 + (i * 222) / Math.max(points.length - 1, 1); // 右側は水準の文字用にあける
     const y = (v) => 140 - ((v - lo) / (hi - lo || 1)) * 95;
-    let body = levels.map(([v, l]) => dash(14, y(v), 252, y(v)) + (l ? t(256, y(v) + 4, esc(l), { anchor: 'start', size: 11, color: '--sub', weight: 700, halo: true }) : '')).join('');
+    // 右はしの水準の文字：はみ出すなら小さく、近すぎる線どうしは文字を上下に離す
+    const lv = levels.map(([v, l]) => ({ v, l, ly: y(v) + 4, size: l ? Math.min(11, 62 / (textWidth(l, 1) || 1)) : 11 }))
+      .sort((a, b) => a.ly - b.ly);
+    lv.forEach((o, k) => { if (k > 0 && o.ly - lv[k - 1].ly < 13) o.ly = lv[k - 1].ly + 13; });
+    let body = lv.map(({ v, l, ly, size }) => dash(14, y(v), 252, y(v)) + (l ? t(256, ly, esc(l), { anchor: 'start', size, color: '--sub', weight: 700, halo: true }) : '')).join('');
     body += line(points.map((v, i) => `${x(i)},${y(v)}`).join(' '), TONE[tone] ?? '--accent');
+    // 文字どうしが重ならない場所を、上→下→もう少し上→もう少し下→左右の順に探す
+    const placed = lv.filter((o) => o.l).map((o) => ({ x0: 254, x1: 254 + textWidth(o.l, o.size), y0: o.ly - 12, y1: o.ly + 2 }));
+    let bx = null;
+    if (badge) {
+      bx = Math.min(Math.max(x(badge[0]) - 110, 60), 150);
+      placed.push({ x0: bx, x1: bx + 96, y0: 76, y1: 100 });
+    }
     for (const [i, l, tn = 'buy'] of marks) {
+      const px = x(i);
       const py = y(points[i]);
-      const above = py > 90; // 下の方の点は上に、上の方の点は下に文字を置く
-      const tx = Math.min(Math.max(x(i), 56), 214);
-      body += dot(x(i), py, TONE[tn]) + t(tx, above ? py - 14 : py + 24, esc(l), { color: TONE_TEXT[tn], size: 12, halo: true });
+      const w = textWidth(l, 12);
+      const first = py > 90 ? -14 : 24; // 下の方の点は上に、上の方の点は下に
+      const tries = [first, first < 0 ? 24 : -14, first < 0 ? -30 : 40, first < 0 ? 40 : -30].flatMap((dy) => [[0, dy], [-w / 2 - 6, dy], [w / 2 + 6, dy]]);
+      let spot = null;
+      for (const [dx, dy] of tries) {
+        const cx = Math.min(Math.max(px + dx, 8 + w / 2), 250 - w / 2);
+        const r = { x0: cx - w / 2, x1: cx + w / 2, y0: py + dy - 12, y1: py + dy + 3 };
+        if (r.y0 < 4 || r.y1 > 168) continue;
+        if (!placed.some((o) => r.x0 < o.x1 && r.x1 > o.x0 && r.y0 < o.y1 && r.y1 > o.y0)) { spot = r; break; }
+      }
+      if (!spot) {
+        const cx = Math.min(Math.max(px, 8 + w / 2), 250 - w / 2);
+        spot = { x0: cx - w / 2, x1: cx + w / 2, y0: py + first - 12, y1: py + first + 3 };
+      }
+      placed.push(spot);
+      body += dot(px, py, TONE[tn]) + t((spot.x0 + spot.x1) / 2, spot.y1 - 3, esc(l), { color: TONE_TEXT[tn], size: 12, halo: true });
     }
     if (badge) {
-      const [i, l, tn = 'good'] = badge;
-      const by = 76;
-      const bx = Math.min(Math.max(x(i) - 110, 60), 150);
-      body += `<rect x="${bx}" y="${by}" width="96" height="24" rx="12" style="fill:var(${tn === 'bad' ? '--ngbg' : '--okbg'})"/>`
-        + t(bx + 48, by + 17, esc(l), { size: 12, color: TONE_TEXT[tn] });
+      const [, l, tn = 'good'] = badge;
+      body += `<rect x="${bx}" y="76" width="96" height="24" rx="12" style="fill:var(${tn === 'bad' ? '--ngbg' : '--okbg'})"/>`
+        + t(bx + 48, 93, esc(l), { size: 12, color: TONE_TEXT[tn] });
     }
     if (caption) body += t(160, 182, esc(caption), { size: 12, color: '--sub', weight: 700 });
     return svg(body, label);
@@ -150,9 +176,9 @@ const KINDS = {
     candles.forEach(([o, h, l, c, name], i) => {
       const cx = annotate && n === 1 ? 110 : 160 + (i - (n - 1) / 2) * 130;
       const up = c >= o;
-      const col = '--text'; // 問題のローソク足と同じ: 陽線は白抜き、陰線は塗りつぶし
+      const col = '--candle-line'; // どの画面の色でも、陽線は白・陰線は黒
       body += `<line x1="${cx}" y1="${y(h)}" x2="${cx}" y2="${y(l)}" style="stroke:var(${col});stroke-width:3"/>`
-        + `<rect x="${cx - 22}" y="${y(Math.max(o, c))}" width="44" height="${Math.max(Math.abs(y(o) - y(c)), 3)}" rx="3" style="fill:var(${up ? '--card' : '--text'});stroke:var(${col});stroke-width:3"/>`;
+        + `<rect x="${cx - 22}" y="${y(Math.max(o, c))}" width="44" height="${Math.max(Math.abs(y(o) - y(c)), 3)}" rx="3" style="fill:var(${up ? '--candle-up' : '--candle-down'});stroke:var(${col});stroke-width:3"/>`;
       if (name) body += t(cx, 172, esc(name), { size: 12, color: up ? '--ok-text' : '--ng-text' });
       if (annotate && i === 0) {
         const tag = (v, text, side) => {

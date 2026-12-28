@@ -1,4 +1,5 @@
 :root {
+  --candle-up:#FFFFFF; --candle-down:#2B2440; --candle-line:#2B2440;
   --bg:#FFF8EE; --card:#FFFFFF; --text:#2B2440; --sub:#6B6485; --line:#ECE3D4; --line-d:#D9CDB8;
   --accent:#6C4CF1; --accent-d:#4D30C7; --accent-text:#5434DE;
   --ok:#14995A; --ok-d:#0E7443; --okbg:#DCF5E7; --ok-text:#0D6B3E;
@@ -9,6 +10,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
+    --candle-up:#FFFFFF; --candle-down:#0B0915; --candle-line:#CFC9EA;
     --bg:#16132A; --card:#221E3B; --text:#F4F1FF; --sub:#B5AED6; --line:#373160; --line-d:#2A2550;
     --accent:#7E64FF; --accent-d:#5136CF; --accent-text:#B9A9FF;
     --ok:#2FB774; --ok-d:#1C7F4E; --okbg:#163A2A; --ok-text:#7DE6AF;
@@ -151,7 +153,7 @@ a { color:var(--accent-text); font-weight:700; }
 .field input.bad { border-color:var(--ng); background:var(--ngbg); }
 .shake { animation:shake .4s; }
 .hint { min-height:1.6em; margin:6px 0 0; color:var(--ng-text); font-weight:700; }
-.candle { display:block; height:150px; margin:0 auto 14px; color:var(--text); }
+.candle { display:block; height:150px; margin:0 auto 14px; color:var(--candle-line); }
 
 /* 下に固定のボタン欄と判定シート */
 .lesson-foot { position:fixed; left:0; right:0; bottom:0; z-index:10; padding:14px max(16px, calc(50% - 244px)) calc(16px + env(safe-area-inset-bottom)); background:var(--bg); border-top:2px solid var(--line); }
