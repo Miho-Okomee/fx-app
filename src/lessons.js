@@ -33,7 +33,7 @@ const BASE = [
             ex: '例：1ドル150円で1万ドル買う → 151円に上がったところで売る\n差は1円 × 1万ドル ＝ 1万円の利益' },
           { title: 'ショート＝「売り」から始める', fig: 'short', say: 'FXならではのしくみでやんす！',
             text: ['「これから値段が下がりそう」と思ったら、先に売ります。これを「ショート」といいます。',
-              '手元にドルを持っていなくても、FXでは「売り」から始められます。',
+              '手元にドルを持っていなくても、FXでは「売り」から始められます。FXでは通貨そのものを受け渡さず、最後に「差額」だけをFX会社とやりとりするからです（差金決済といいます）。',
               '高いときに売って、安くなったときに買い戻すと、その差が利益になります。ロングと順番が逆になるだけです。'],
             ex: '例：1ドル151円で1万ドル売る → 150円に下がったところで買い戻す\n差は1円 × 1万ドル ＝ 1万円の利益' },
           { title: 'どっちを選ぶ？', fig: 'choose', say: '上でも下でもチャンスがあるでやんす。',
@@ -439,8 +439,19 @@ const BASE = [
   },
 ];
 
+import { INTROS, EXPLAIN, PATCH } from './intros/index.js';
+
 export const UNITS = [...BASE, ...A.UNITS, ...B.UNITS, ...C.UNITS, ...D.UNITS, ...E.UNITS];
 export const LESSONS = UNITS.flatMap((u) => u.lessons);
+
+// 図解ページと、かみくだいた解説(src/intros/)を各レッスンに付ける
+for (const lesson of LESSONS) {
+  lesson.intro ??= INTROS[lesson.id];
+  for (const q of lesson.questions) {
+    Object.assign(q, PATCH[q.id]); // 問題文や選択肢の言いかえ(答えの位置は変えない)
+    if (EXPLAIN[q.id]) q.explain = EXPLAIN[q.id];
+  }
+}
 
 // レッスンに concept があれば、その中の問題の解説ボタンに使う
 for (const lesson of LESSONS) {

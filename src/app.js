@@ -4,7 +4,7 @@ import {
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
-import { FIGS } from './figs.js';
+import { renderFig } from './figs.js';
 import { reminderPlan, REMIND_DAYS, REMIND_BASE_ID, DEFAULT_TIME } from './remind.js';
 import { makeCandles, runTrade, judgeRules, tradeXp, trendOf, trendWord, sma, SHOWN, PIP } from './sim.js';
 import { mascot } from './mascot.js';
@@ -604,7 +604,7 @@ function showIntro(lesson, i = 0) {
     speaker(i === pages.length - 1 ? 'happy' : 'normal', page.say ?? ''),
     el('article', { class: 'card intro-page' },
       el('h2', {}, page.title),
-      page.fig ? html(FIGS[page.fig]()) : null,
+      page.fig ? html(renderFig(page.fig, page.title) ?? '<span></span>') : null,
       ...page.text.map((p) => el('p', {}, p)),
       page.ex ? el('div', { class: 'example' }, ...page.ex.split('\n').map((p) => el('p', {}, p))) : null),
     footer(el('div', { class: 'intro-nav' },

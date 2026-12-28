@@ -79,3 +79,85 @@ export const FIGS = {
     + t(10, 182, 'ロングは下がると損、ショートは上がると損', { anchor: 'start', size: 12, color: '--sub', weight: 700 }),
     'ロングで買ったあと値段が下がり、1円の損になる図'),
 };
+
+// ---------- 説明から図を作る(各レッスンの図解ページ用) ----------
+const TONE = { good: '--ok', bad: '--ng', buy: '--accent', sell: '--gold', yen: '--u3', usd: '--ok', neutral: '--line-d', main: '--accent', warn: '--fire' };
+const TONE_TEXT = { good: '--ok-text', bad: '--ng-text', buy: '--accent-text', sell: '--gold-text', yen: '--text', usd: '--text', neutral: '--text', main: '--accent-text', warn: '--ng-text' };
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// kind: 'line' 値動きの線 / 'boxes' 四角を並べる / 'flow' 手順 / 'bars' 棒で比べる
+const KINDS = {
+  line({ points, marks = [], levels = [], badge, caption, tone = 'main' }, label) {
+    const lo = Math.min(...points, ...levels.map((l) => l[0]));
+    const hi = Math.max(...points, ...levels.map((l) => l[0]));
+    const x = (i) => 24 + (i * 222) / Math.max(points.length - 1, 1); // 右側は水準の文字用にあける
+    const y = (v) => 140 - ((v - lo) / (hi - lo || 1)) * 95;
+    let body = levels.map(([v, l]) => dash(14, y(v), 252, y(v)) + (l ? t(256, y(v) + 4, esc(l), { anchor: 'start', size: 11, color: '--sub', weight: 700 }) : '')).join('');
+    body += line(points.map((v, i) => `${x(i)},${y(v)}`).join(' '), TONE[tone] ?? '--accent');
+    for (const [i, l, tn = 'buy'] of marks) {
+      const py = y(points[i]);
+      const above = py > 90; // 下の方の点は上に、上の方の点は下に文字を置く
+      const tx = Math.min(Math.max(x(i), 56), 214);
+      body += dot(x(i), py, TONE[tn]) + t(tx, above ? py - 14 : py + 24, esc(l), { color: TONE_TEXT[tn], size: 12 });
+    }
+    if (badge) {
+      const [i, l, tn = 'good'] = badge;
+      const by = 76;
+      const bx = Math.min(Math.max(x(i) - 110, 60), 150);
+      body += `<rect x="${bx}" y="${by}" width="96" height="24" rx="12" style="fill:var(${tn === 'bad' ? '--ngbg' : '--okbg'})"/>`
+        + t(bx + 48, by + 17, esc(l), { size: 12, color: TONE_TEXT[tn] });
+    }
+    if (caption) body += t(160, 182, esc(caption), { size: 12, color: '--sub', weight: 700 });
+    return svg(body, label);
+  },
+  boxes({ items, between = '→', caption, sub }, label) {
+    const n = items.length;
+    const gap = 26;
+    const w = (300 - gap * (n - 1)) / n;
+    let body = '';
+    items.forEach(([small, big, tn = 'neutral'], i) => {
+      const bx = 10 + i * (w + gap);
+      body += box(bx, 30, w, 76, TONE[tn]) + t(bx + w / 2, 58, esc(small), { size: 11, color: '--sub' })
+        + t(bx + w / 2, 88, esc(big), { size: big.length > 6 ? 14 : 18, color: TONE_TEXT[tn] });
+      if (i < n - 1) body += t(bx + w + gap / 2, 76, esc(between), { size: 18 });
+    });
+    if (sub) body += t(160, 140, esc(sub), { size: 14, color: '--accent-text' });
+    if (caption) body += t(160, 172, esc(caption), { size: 12, color: '--sub', weight: 700 });
+    return svg(body, label);
+  },
+  flow({ steps, caption }, label) {
+    const n = steps.length;
+    const w = (300 - 18 * (n - 1)) / n;
+    let body = '';
+    steps.forEach(([emoji, l], i) => {
+      const bx = 10 + i * (w + 18);
+      body += box(bx, 26, w, 104, '--line-d') + `<text x="${bx + w / 2}" y="70" text-anchor="middle" style="font-size:28px">${emoji}</text>`
+        + t(bx + w / 2, 92, esc(l[0] ?? l), { size: 11 }) + (Array.isArray(l) && l[1] ? t(bx + w / 2, 110, esc(l[1]), { size: 11 }) : '')
+        + t(bx + 14, 44, String(i + 1), { size: 11, color: '--accent-text' });
+      if (i < n - 1) body += arrow(bx + w + 2, 78, bx + w + 16, 78, '--accent');
+    });
+    if (caption) body += t(160, 168, esc(caption), { size: 12, color: '--sub', weight: 700 });
+    return svg(body, label);
+  },
+  bars({ items, caption, unit = '' }, label) {
+    const max = Math.max(...items.map((it) => Math.abs(it[1])));
+    const n = items.length;
+    const w = Math.min(70, (280 - 20 * (n - 1)) / n);
+    const total = n * w + (n - 1) * 20;
+    let body = `<line x1="10" y1="140" x2="310" y2="140" style="stroke:var(--line-d);stroke-width:2"/>`;
+    items.forEach(([l, v, tn = 'main', note], i) => {
+      const bx = 160 - total / 2 + i * (w + 20);
+      const h = (Math.abs(v) / (max || 1)) * 96;
+      body += `<rect x="${bx}" y="${140 - h}" width="${w}" height="${h}" rx="8" style="fill:var(${TONE[tn]})"/>`
+        + t(bx + w / 2, 132 - h, esc(note ?? `${v.toLocaleString('ja-JP')}${unit}`), { size: 12, color: TONE_TEXT[tn] })
+        + t(bx + w / 2, 158, esc(l), { size: 12 });
+    });
+    if (caption) body += t(160, 182, esc(caption), { size: 12, color: '--sub', weight: 700 });
+    return svg(body, label);
+  },
+};
+
+export function renderFig(fig, label = '説明の図') {
+  if (typeof fig === 'string') return FIGS[fig]?.() ?? null;
+  return KINDS[fig?.kind]?.(fig, esc(fig.alt ?? label)) ?? null;
+}
