@@ -196,3 +196,17 @@ test('index.html と sw.js が、アプリの読み込むモジュールをす�
     assert.ok(sw.includes(`'${f}'`), `sw.js の FILES に ${f} がない`);
   }
 });
+
+test('バックアップのコードで、進み具合をそのまま戻せる。こわれたコードは受けつけない', async () => {
+  const { exportCode, importCode } = await import('../src/logic.js');
+  const p = { ...newProgress(), xp: 321, done: ['what-is-fx'], mistakes: ['a1'], checklist: { 'デモで練習': true } };
+  const code = exportCode(p);
+  assert.match(code, /^PIPS1-[A-Za-z0-9+/=]+$/);
+  const back = importCode(`  ${code.slice(0, 20)}\n${code.slice(20)} `);
+  assert.equal(back.xp, 321);
+  assert.deepEqual(back.done, ['what-is-fx']);
+  assert.equal(back.checklist['デモで練習'], true);
+  assert.equal(importCode('PIPS1-こわれた'), null);
+  assert.equal(importCode(code.slice(0, -8)), null);
+  assert.equal(importCode('hello'), null);
+});

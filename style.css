@@ -358,3 +358,9 @@ a { color:var(--accent-text); font-weight:700; }
 .recall-nudge b { display:block; color:var(--accent-text); }
 .recall-nudge span span, .recall-nudge > span:last-child { font-size:.88rem; }
 .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+
+/* 進み具合のバックアップ */
+.backup h2 { margin:0 0 4px; font-size:1.05rem; }
+.backup-btns { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.backup-btns .btn { flex:1; }
+.backup-code { width:100%; box-sizing:border-box; margin:8px 0; padding:10px; border:2px solid var(--line); border-radius:12px; background:var(--bg); color:var(--text); font:12px/1.4 ui-monospace, monospace; word-break:break-all; }

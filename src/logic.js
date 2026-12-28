@@ -226,3 +226,25 @@ export function dueRecall(progress, lessons, now = new Date(), size = RECALL_SIZ
 
 // 今日のおさらいを1回やったか（ホームのお知らせを消すため）
 export const recalledToday = (progress, now = new Date()) => (today(upgrade(progress), now).recalled ?? 0) > 0;
+
+// ---------- 進み具合のバックアップ（機種変更やデータ消去にそなえて、文字のコードにする） ----------
+const CODE_HEAD = 'PIPS1-';
+const toB64 = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+const fromB64 = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+
+export function exportCode(progress) {
+  return CODE_HEAD + toB64(JSON.stringify(upgrade(progress)));
+}
+
+// コードがこわれていたら null（今の進み具合は変えない）
+export function importCode(code) {
+  const body = String(code).replace(/\s+/g, '');
+  if (!body.startsWith(CODE_HEAD)) return null;
+  try {
+    const data = JSON.parse(fromB64(body.slice(CODE_HEAD.length)));
+    if (!data || typeof data !== 'object' || !Array.isArray(data.done) || typeof data.xp !== 'number') return null;
+    return upgrade(data);
+  } catch {
+    return null;
+  }
+}

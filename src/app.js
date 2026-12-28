@@ -6,7 +6,7 @@ introsReady.then(() => { introsLoaded = true; });
 const afterIntros = (fn) => { toast('読みこみ中でやんす…'); introsReady.then(fn); };
 import { HOBBIES, helpFor } from './help.js';
 import {
-  bestPage, dueRecall, RECALL_SIZE, recalledToday,
+  bestPage, dueRecall, RECALL_SIZE, recalledToday, exportCode, importCode,
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
@@ -395,8 +395,67 @@ function statsView() {
       el('div', { class: 'setting' }, el('span', {}, '効果音'), sound),
       remindSettingRow(),
       el('div', { class: 'setting col' }, el('span', {}, '「別の例えで」に使う趣味'), hobbyChips())),
+    backupCard(),
     el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。'),
   ];
+}
+
+// ---------- 進み具合のバックアップ ----------
+function backupCard() {
+  const out = el('div', {});
+  const copy = async () => {
+    const code = exportCode(progress);
+    play('tap');
+    try {
+      await navigator.clipboard.writeText(code);
+      toast('コードをコピーしたでやんす。メモアプリなどに貼って保存してね');
+    } catch {
+      // コピーできない環境では、コードを表示して自分で選んでもらう
+      const box = el('textarea', { class: 'backup-code', readonly: true, rows: '4', 'aria-label': 'バックアップのコード' });
+      box.value = code;
+      out.replaceChildren(el('p', { class: 'small' }, '下のコードを長押しして、すべて選んでコピーしてね。'), box);
+      box.select();
+    }
+  };
+  return el('section', { class: 'card backup' },
+    el('h2', {}, '💾 進み具合のバックアップ'),
+    el('p', { class: 'small' }, '進み具合はこの端末の中だけに保存されているでやんす。機種変更やアプリの入れなおしの前に、コードを保存しておくと安心でやんす。'),
+    el('div', { class: 'backup-btns' },
+      el('button', { class: 'btn', onclick: copy }, '📋 コードをコピー'),
+      el('button', { class: 'btn', onclick: restoreSheet }, '↩️ コードから戻す')),
+    out);
+}
+
+function restoreSheet() {
+  const close = () => dlg.remove();
+  const box = el('textarea', { class: 'backup-code', rows: '5', placeholder: 'PIPS1- ではじまるコードを貼りつけ', 'aria-label': 'バックアップのコード' });
+  const msg = el('p', { class: 'small', role: 'status' });
+  const apply = () => {
+    const next = importCode(box.value);
+    if (!next) {
+      msg.textContent = 'コードが読めなかったでやんす。最初から最後まで、ぜんぶ貼れているか確かめてね。';
+      play('wrong');
+      return;
+    }
+    if (!confirm(`今の進み具合（${progress.xp}XP・${progress.done.length}レッスン）が、コードの内容（${next.xp}XP・${next.done.length}レッスン）に置きかわるでやんす。よいでやんすか？`)) return;
+    progress = next;
+    save();
+    syncReminders();
+    close();
+    home();
+    toast('進み具合をもとに戻したでやんす！');
+  };
+  const dlg = el('div', { class: 'overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'restore-title',
+    onclick: (e) => { if (e.target === dlg) close(); },
+    onkeydown: (e) => { if (e.key === 'Escape') close(); } },
+  el('div', { class: 'dialog term-sheet' },
+    el('h2', { id: 'restore-title' }, 'コードから戻す'),
+    el('p', { class: 'small' }, '保存しておいたコードを貼りつけてね。'),
+    box, msg,
+    el('button', { class: 'btn primary wide', onclick: apply }, '戻す'),
+    el('button', { class: 'btn ghost wide', onclick: close }, 'やめる')));
+  app.append(dlg);
+  box.focus();
 }
 
 function questsCard() {
