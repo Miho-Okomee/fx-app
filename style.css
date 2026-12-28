@@ -289,3 +289,11 @@ a { color:var(--accent-text); font-weight:700; }
 .check { flex:none; width:24px; height:24px; border-radius:8px; border:2px solid var(--line-d); display:grid; place-items:center; color:#fff; font-weight:900; font-size:.85rem; }
 .check.on { background:var(--ok); border-color:var(--ok); }
 .tabbar .tab { min-width:0; }
+
+/* ---------- 毎日のお知らせ ---------- */
+.time-row { width:100%; }
+.time-input { font:inherit; font-weight:800; padding:6px 10px; border:2px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); }
+.time-input:disabled { opacity:.5; }
+.remind-offer { text-align:left; margin-top:12px; }
+.remind-offer p { margin:6px 0 0; }
+.setting.col > .setting { width:100%; }

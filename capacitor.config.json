@@ -2,5 +2,13 @@
   "appId": "io.github.mihookomee.pipsdojo",
   "appName": "Pips道場",
   "webDir": "www",
-  "android": { "backgroundColor": "#FFF8EE" }
+  "android": {
+    "backgroundColor": "#FFF8EE"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_notify",
+      "iconColor": "#6C4CF1"
+    }
+  }
 }

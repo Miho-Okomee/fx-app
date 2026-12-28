@@ -4,6 +4,7 @@ import {
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
+import { reminderPlan, REMIND_DAYS, REMIND_BASE_ID, DEFAULT_TIME } from './remind.js';
 import { makeCandles, runTrade, judgeRules, tradeXp, trendOf, trendWord, sma, SHOWN, PIP } from './sim.js';
 import { mascot } from './mascot.js';
 import { play, soundOn, setSoundOn } from './sound.js';
@@ -83,12 +84,88 @@ function show(...nodes) {
   }
 }
 
+// ---------- 毎日のお知らせ(Androidアプリ版のみ) ----------
+const Notes = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.LocalNotifications : null;
+const REMIND_KEY = 'pips-dojo-remind';
+
+function remindSetting() {
+  try {
+    return { on: false, time: DEFAULT_TIME, asked: false, ...JSON.parse(storage.get(REMIND_KEY)) };
+  } catch {
+    return { on: false, time: DEFAULT_TIME, asked: false };
+  }
+}
+const saveRemind = (patch) => storage.set(REMIND_KEY, JSON.stringify({ ...remindSetting(), ...patch }));
+
+// 予定をいったん全部消して、今日から先の分を入れ直す(勉強した日は今日の分を出さない)
+async function syncReminders() {
+  if (!Notes) return;
+  try {
+    await Notes.cancel({ notifications: Array.from({ length: REMIND_DAYS }, (_, i) => ({ id: REMIND_BASE_ID + i })) });
+    const set = remindSetting();
+    if (!set.on) return;
+    const plan = reminderPlan(new Date(), set.time, { studiedToday: todayXp(progress) > 0, streak: currentStreak(progress) });
+    await Notes.schedule({ notifications: plan.map((n) => ({ ...n, schedule: { at: n.at, allowWhileIdle: true } })) });
+  } catch { /* 通知が使えなくても学習は続けられる */ }
+}
+
+async function enableReminders(time = remindSetting().time) {
+  saveRemind({ asked: true, time });
+  try {
+    const perm = await Notes.requestPermissions();
+    if (perm.display !== 'granted') {
+      saveRemind({ on: false });
+      toast('通知が許可されなかったでやんす。スマホの設定からいつでも許可できるでやんす');
+      return false;
+    }
+  } catch {
+    return false;
+  }
+  saveRemind({ on: true });
+  await syncReminders();
+  toast(`🔔 毎日${time}にお知らせするでやんす`);
+  return true;
+}
+
+function remindSettingRow() {
+  if (!Notes) {
+    return el('div', { class: 'setting col' }, el('span', {}, '毎日のお知らせ'),
+      el('small', { class: 'small' }, 'Androidアプリ版で使えるでやんす。決めた時間に「今日の1レッスン」をお知らせするでやんす。'));
+  }
+  const set = remindSetting();
+  const time = el('input', { type: 'time', class: 'time-input', value: set.time, 'aria-label': 'お知らせの時刻', disabled: !set.on,
+    onchange: (e) => { saveRemind({ time: e.target.value || DEFAULT_TIME }); syncReminders(); toast(`🔔 毎日${e.target.value}にお知らせするでやんす`); } });
+  const sw = el('button', { class: 'switch', role: 'switch', 'aria-checked': String(set.on), 'aria-label': '毎日のお知らせ', onclick: async () => {
+    play('tap');
+    if (remindSetting().on) {
+      saveRemind({ on: false, asked: true });
+      await syncReminders();
+    } else await enableReminders(time.value);
+    home();
+  } });
+  return el('div', { class: 'setting col' },
+    el('div', { class: 'setting' }, el('span', {}, '🔔 毎日のお知らせ'), sw),
+    el('label', { class: 'setting time-row' }, el('span', {}, '時刻'), time),
+    el('small', { class: 'small' }, 'その日に勉強していたら、その日のお知らせは出ないでやんす。'));
+}
+
+function remindOffer() {
+  if (!Notes || remindSetting().asked || remindSetting().on) return null;
+  const box = el('div', { class: 'card remind-offer' },
+    el('strong', {}, '🔔 毎日お知らせしてもいいでやんすか？'),
+    el('p', { class: 'small' }, '決めた時間に「今日の1レッスン」をお知らせするでやんす。時間はあとで「記録」から変えられるでやんす。'),
+    el('button', { class: 'btn gold wide', onclick: async () => { if (await enableReminders(DEFAULT_TIME)) box.remove(); } }, `毎日${DEFAULT_TIME}にお知らせする`),
+    el('button', { class: 'btn ghost wide', onclick: () => { saveRemind({ asked: true }); box.remove(); } }, 'あとで'));
+  return box;
+}
+
 // 進捗を更新して保存し、新しいバッジと昇段を返す
 function commit(next) {
   const before = rankFor(progress.xp).index;
   const res = awardBadges(next, { lessons: LESSONS.length });
   progress = res.progress;
   save();
+  syncReminders();
   const rank = rankFor(progress.xp);
   return { earned: res.earned, rankUp: rank.index > before ? rank : null };
 }
@@ -243,6 +320,7 @@ function statsView() {
     el('h2', { class: 'section-title' }, '設定'),
     el('div', { class: 'card' },
       el('div', { class: 'setting' }, el('span', {}, '効果音'), sound),
+      remindSettingRow(),
       el('div', { class: 'setting col' }, el('span', {}, '「別の例えで」に使う趣味'), hobbyChips())),
     el('p', { class: 'note' }, '学習用のアプリです。投資の勧誘や助言ではありません。'),
   ];
@@ -723,7 +801,8 @@ function complete() {
         stat('タイム', el('b', {}, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`), '--accent-text')),
       streak > streakBefore ? el('div', { class: 'streak-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🔥'), `${streak}日連続！`) : null,
       !goalBefore && todayXp(progress) >= DAILY_GOAL ? el('div', { class: 'streak-card goal-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🎯'), '今日の目標達成！') : null,
-      rewards(earned, rankUp)),
+      rewards(earned, rankUp),
+      remindOffer()),
     footer(el('button', { class: 'btn primary wide', onclick: home }, 'つづける')));
   play('complete');
   confetti();
@@ -844,6 +923,9 @@ nativeApp?.addListener('backButton', () => {
   else if (tab !== 'learn') { tab = 'learn'; home(); }
   else nativeApp.exitApp();
 });
+
+syncReminders();
+nativeApp?.addListener('resume', syncReminders); // 日付が変わってから開いたときも予定を入れ直す
 
 if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* 使えない環境では通常のWebページとして動く */ });

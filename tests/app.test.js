@@ -126,3 +126,20 @@ test('模擬トレード: 損切りと利確、規律スコア', () => {
   assert.equal(makeCandles(7).length, SHOWN + 30);
   assert.deepEqual(makeCandles(7), makeCandles(7));
 });
+
+import { reminderPlan, REMIND_DAYS } from '../src/remind.js';
+
+test('毎日のお知らせ: 今日勉強したら今日の分は出さない', () => {
+  const now = new Date(2026, 11, 28, 9, 0);
+  const all = reminderPlan(now, '20:00', { streak: 3 });
+  assert.equal(all.length, REMIND_DAYS);
+  assert.equal(all[0].at.getHours(), 20);
+  assert.match(all[0].title, /3日連続/);
+  const done = reminderPlan(now, '20:00', { studiedToday: true, streak: 3 });
+  assert.equal(done.length, REMIND_DAYS - 1);
+  assert.equal(done[0].at.getDate(), 29);
+  assert.match(done[0].title, /3日連続/);
+  // 時刻を過ぎていたら明日から
+  assert.equal(reminderPlan(new Date(2026, 11, 28, 21), '20:00')[0].at.getDate(), 29);
+  assert.equal(new Set(all.map((n) => n.id)).size, all.length);
+});
