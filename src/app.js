@@ -606,7 +606,8 @@ function showIntro(lesson, i = 0) {
       el('h2', {}, page.title),
       page.fig ? html(renderFig(page.fig, page.title) ?? '<span></span>') : null,
       ...page.text.map((p) => el('p', {}, p)),
-      page.ex ? el('div', { class: 'example' }, ...page.ex.split('\n').map((p) => el('p', {}, p))) : null),
+      page.ex ? el('div', { class: 'example' }, ...page.ex.split('\n').map((p) => el('p', {}, p))) : null,
+      last && lesson.guide ? el('p', { class: 'small' }, el('a', { href: 'https://manual.click-sec.com/click_cfd_app-order-new/', target: '_blank', rel: 'noopener' }, '公式の操作マニュアルを開く')) : null),
     footer(el('div', { class: 'intro-nav' },
       i > 0 ? el('button', { class: 'btn', onclick: () => { play('tap'); showIntro(lesson, i - 1); } }, 'もどる') : null,
       el('button', { class: 'btn primary', onclick: () => { play('tap'); last ? start(lesson.questions, lesson.id) : showIntro(lesson, i + 1); } }, last ? '問題に挑戦' : '次へ'))));
