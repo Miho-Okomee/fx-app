@@ -1,0 +1,50 @@
+# Androidアプリ(APK)を作って「Releases」に置く
+name: Android APK
+
+on:
+  push:
+    branches: [claude/adoring-newton-yp5ytk]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npm test
+      - run: npm run android:sync
+      - name: APKを作る
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk pips-dojo.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pips-dojo-apk
+          path: pips-dojo.apk
+      - name: Releasesに置く
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest pips-dojo.apk \
+            --target "$GITHUB_SHA" \
+            --title "Pips道場 Android版（テスト版 1.0.${GITHUB_RUN_NUMBER}）" \
+            --notes "スマホでこのページを開き、pips-dojo.apk をダウンロードしてインストールしてください。学習用のアプリです。投資の勧誘や助言ではありません。" \
+            --prerelease

@@ -1,0 +1,6 @@
+{
+  "appId": "io.github.mihookomee.pipsdojo",
+  "appName": "Pips道場",
+  "webDir": "www",
+  "android": { "backgroundColor": "#FFF8EE" }
+}

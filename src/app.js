@@ -833,6 +833,18 @@ document.addEventListener('keydown', (e) => {
 
 home();
 
-if ('serviceWorker' in navigator) {
+// Androidアプリ: 戻るボタンでホームへ。ホームの「学ぶ」でもう一度押すと閉じる
+const nativeApp = window.Capacitor?.Plugins?.App;
+nativeApp?.addListener('backButton', () => {
+  const overlay = app.querySelector('.overlay');
+  const close = app.querySelector('.lesson-top .icon-btn'); // レッスン中は「やめますか？」を出す
+  if (overlay) overlay.remove();
+  else if (close) close.click();
+  else if (!app.querySelector('.tabbar')) home();
+  else if (tab !== 'learn') { tab = 'learn'; home(); }
+  else nativeApp.exitApp();
+});
+
+if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* 使えない環境では通常のWebページとして動く */ });
 }
