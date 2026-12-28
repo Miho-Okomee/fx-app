@@ -5,16 +5,16 @@
   --ok:#14995A; --ok-d:#0E7443; --okbg:#DCF5E7; --ok-text:#0D6B3E;
   --ng:#D43B55; --ng-d:#A8243C; --ngbg:#FDE3E8; --ng-text:#A3233A;
   --gold:#FFB81F; --gold-d:#C98A00; --gold-text:#A36800; --fire:#F2610C;
-  --u1:#6C4CF1; --u2:#0F9C8F; --u3:#EE6F1E; --u4:#DB3E86; --u5:#2A74D6;
+  --u1:#6C4CF1; --u2:#0B7A70; --u3:#B8530E; --u4:#B82A6C; --u5:#1F5FB5; /* 白い文字が読みやすい濃さ（コントラスト4.5以上） */
   color-scheme:light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --candle-up:#FFFFFF; --candle-down:#0B0915; --candle-line:#CFC9EA;
     --bg:#16132A; --card:#221E3B; --text:#F4F1FF; --sub:#B5AED6; --line:#373160; --line-d:#2A2550;
-    --accent:#7E64FF; --accent-d:#5136CF; --accent-text:#B9A9FF;
+    --accent:#6A50E8; --accent-d:#4A31C2; --accent-text:#B9A9FF;
     --ok:#2FB774; --ok-d:#1C7F4E; --okbg:#163A2A; --ok-text:#7DE6AF;
-    --ng:#E5566D; --ng-d:#A8304A; --ngbg:#46202B; --ng-text:#FF9DAE;
+    --ng:#C9364F; --ng-d:#8F2238; --ngbg:#46202B; --ng-text:#FF9DAE;
     --gold-text:#FFCB55; --fire:#FF8A3D;
     color-scheme:dark;
   }
@@ -85,7 +85,7 @@ a { color:var(--accent-text); font-weight:700; }
 @keyframes ring-in { from { stroke-dashoffset:138; } }
 .unit { margin-top:26px; }
 .unit-banner { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 18px; border-radius:20px; background:var(--u); color:#fff; box-shadow:0 5px 0 color-mix(in srgb, var(--u) 65%, #000); }
-.unit-banner small { font-weight:800; opacity:.9; letter-spacing:.08em; }
+.unit-banner small { font-weight:800; letter-spacing:.08em; }
 .unit-banner h2 { margin:0; font-size:1.2rem; }
 .unit-icon { font-size:2.2rem; }
 .path { display:flex; flex-direction:column; align-items:center; gap:16px; padding:28px 0 4px; }
@@ -99,7 +99,7 @@ a { color:var(--accent-text); font-weight:700; }
 .node.current::after { content:""; position:absolute; inset:-9px; border-radius:50%; border:4px solid var(--u); animation:ring-pulse 1.8s ease-out infinite; }
 @keyframes ring-pulse { from { transform:scale(.92); opacity:.7; } to { transform:scale(1.22); opacity:0; } }
 .node-label { margin-top:12px; max-width:150px; text-align:center; font-size:.85rem; font-weight:800; color:var(--sub); }
-.start-tip { position:absolute; top:-40px; z-index:1; padding:4px 14px; border-radius:12px; background:var(--card); border:2px solid var(--line); color:var(--u); font-weight:800; font-size:.9rem; white-space:nowrap; animation:float 1.6s ease-in-out infinite; }
+.start-tip { position:absolute; top:-40px; z-index:1; padding:4px 14px; border-radius:12px; background:var(--card); border:2px solid var(--line); color:var(--text); font-weight:800; font-size:.9rem; white-space:nowrap; animation:float 1.6s ease-in-out infinite; }
 .start-tip::after { content:""; position:absolute; left:50%; bottom:-8px; width:12px; height:12px; margin-left:-6px; background:var(--card); border-right:2px solid var(--line); border-bottom:2px solid var(--line); transform:rotate(45deg); }
 @keyframes float { 50% { transform:translateY(-5px); } }
 
@@ -240,7 +240,9 @@ a { color:var(--accent-text); font-weight:700; }
 .badge-item b { font-size:.78rem; }
 .badge-item small { font-size:.66rem; color:var(--sub); line-height:1.3; }
 .badge-icon { font-size:1.8rem; }
-.badge-item.locked { opacity:.55; filter:grayscale(1); }
+.badge-item.locked { filter:grayscale(1); border-style:dashed; }
+.badge-item.locked .badge-icon { opacity:.4; }
+.badge-item.locked b { color:var(--sub); }
 .rewards { display:flex; flex-direction:column; gap:8px; margin:10px 0; }
 .reward { background:var(--card); border:2px solid var(--gold); border-radius:14px; padding:10px 12px; font-weight:800; display:flex; gap:8px; align-items:center; animation:pop-in .5s both; }
 .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); z-index:50; background:var(--text); color:var(--bg); padding:10px 16px; border-radius:14px; font-weight:800; max-width:90vw; }
@@ -355,3 +357,4 @@ a { color:var(--accent-text); font-weight:700; }
 .recall-nudge > span:first-child { font-size:1.8rem; }
 .recall-nudge b { display:block; color:var(--accent-text); }
 .recall-nudge span span, .recall-nudge > span:last-child { font-size:.88rem; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }

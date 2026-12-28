@@ -84,6 +84,8 @@ function show(...nodes) {
   document.querySelectorAll('.confetti').forEach((c) => c.remove());
   app.style.paddingBottom = '';
   app.replaceChildren(...nodes.flat().filter(Boolean));
+  // 読み上げ機能のため、どの画面にも見出し(h1)を1つ置く
+  if (!app.querySelector('h1')) app.prepend(el('h1', { class: 'sr-only' }, 'Pips道場'));
   window.scrollTo(0, 0);
   // 画面下に固定したボタン欄に隠れないよう、その高さだけ余白をとる
   const foot = app.querySelector('.lesson-foot');
