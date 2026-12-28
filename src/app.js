@@ -518,13 +518,32 @@ function tradeChart(candles, { entry, sl, tp } = {}) {
   return svg;
 }
 
-function seg(label, options, value, onPick) {
+function seg(label, options, value, onPick, hint) {
   const buttons = options.map(([v, text]) => el('button', { class: 'seg-btn', 'aria-pressed': String(v === value), onclick: () => {
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === v)));
     play('tap');
     onPick(v);
   } }, text));
-  return el('div', { class: 'seg-group', role: 'group', 'aria-label': label }, el('span', { class: 'seg-label' }, label), el('div', { class: 'seg' }, ...buttons));
+  return el('div', { class: 'seg-group', role: 'group', 'aria-label': label }, el('span', { class: 'seg-label' }, label),
+    hint ? el('span', { class: 'seg-hint' }, hint) : null, el('div', { class: 'seg' }, ...buttons));
+}
+
+// 実戦道場の「遊び方」：はじめての人向けに4つの手順を説明
+const HOWTO_KEY = 'pips-dojo-sim-howto';
+function howTo() {
+  const first = !localStorage.getItem(HOWTO_KEY);
+  localStorage.setItem(HOWTO_KEY, '1');
+  const steps = [
+    ['👀 流れを見る', 'グラフの点線は「移動平均線」（最近の値段の平均）。点線が右上がりなら上がりぎみ、右下がりなら下がりぎみの目安でやんす。'],
+    ['🧭 向きを選ぶ', '上がりそうなら「買い」（ロング）、下がりそうなら「売り」（ショート）。わからない時は「見送る」も立派な選択でやんす。'],
+    ['🛑 損切りを決める', '「ここまで逆に動いたら負けを認めてやめる」幅でやんす。最大の損失が資金の2%以下になるように、数量と組み合わせるでやんす。'],
+    ['🎯 利確を決める', '「ここまで来たらもうけを確定する」幅でやんす。損切りの幅以上にすると、勝率が半分くらいでもプラスを目指しやすいでやんす。'],
+  ];
+  const body = el('ol', { class: 'howto-steps' }, ...steps.map(([h, t]) => el('li', {}, el('b', {}, h), el('span', {}, t))));
+  const box = el('details', { class: 'card howto', open: first },
+    el('summary', {}, '❓ 遊び方（4つの手順）'), body,
+    el('p', { class: 'small' }, '点数は「もうけ」ではなく「ルールを守れたか」でつくでやんす。'));
+  return box;
 }
 
 function newTrade() {
@@ -548,11 +567,11 @@ function newTrade() {
     const loss = t.slPips ? Math.round(t.slPips * PIP * t.units) : null;
     const pct = loss == null ? null : Math.round((loss / progress.sim.balance) * 1000) / 10;
     const gain = t.tpPips ? Math.round(t.tpPips * PIP * t.units) : null;
-    risk.replaceChildren(
+    risk.replaceChildren(...[
       el('div', { class: `risk-row ${loss == null || pct > 2 ? 'warn' : 'safe'}` }, el('span', {}, '最大の損失'),
         el('b', {}, loss == null ? '決まっていない ⚠️' : `${loss.toLocaleString('ja-JP')}円（資金の${pct.toFixed(1)}%）`)),
       el('div', { class: 'risk-row' }, el('span', {}, '目標の利益'), el('b', {}, gain == null ? '決まっていない' : `${gain.toLocaleString('ja-JP')}円`)),
-      loss != null && gain != null ? el('div', { class: `risk-row ${gain >= loss ? 'safe' : 'warn'}` }, el('span', {}, 'リスクリワード'), el('b', {}, `1 : ${(gain / loss).toFixed(1)}`)) : null);
+      loss != null && gain != null ? el('div', { class: `risk-row ${gain >= loss ? 'safe' : 'warn'}` }, el('span', {}, 'リスクリワード'), el('b', {}, `1 : ${(gain / loss).toFixed(1)}`)) : null].filter(Boolean));
   };
   const hint = el('p', { class: 'bubble' }, '点線は20本の移動平均線でやんす。流れを見て、買う・売る・見送るを決めるでやんす。');
   show(
@@ -562,10 +581,11 @@ function newTrade() {
       el('span', { class: 'pill' }, `${last.toFixed(3)}円`)),
     chartBox,
     el('div', { class: 'speaker' }, mascot('normal'), hint),
-    seg('方向', [['buy', '買い'], ['sell', '売り']], null, (v) => { t.side = v; preview(); }),
-    seg('数量', [[1000, '1,000通貨'], [5000, '5,000'], [10000, '1万']], t.units, (v) => { t.units = v; preview(); }),
-    seg('損切り', [[0, 'なし'], [10, '10pips'], [20, '20'], [30, '30'], [50, '50']], t.slPips, (v) => { t.slPips = v; preview(); }),
-    seg('利確', [[0, 'なし'], [10, '10pips'], [20, '20'], [40, '40'], [60, '60']], t.tpPips, (v) => { t.tpPips = v; preview(); }),
+    howTo(),
+    seg('方向', [['buy', '買い'], ['sell', '売り']], null, (v) => { t.side = v; preview(); }, '上がりそう→買い、下がりそう→売り'),
+    seg('数量', [[1000, '1,000通貨'], [5000, '5,000'], [10000, '1万']], t.units, (v) => { t.units = v; preview(); }, '多いほど、もうけも損も大きくなる'),
+    seg('損切り', [[0, 'なし'], [10, '10pips'], [20, '20'], [30, '30'], [50, '50']], t.slPips, (v) => { t.slPips = v; preview(); }, '逆に動いたら、ここで自動で負けを確定（1pip＝0.01円）'),
+    seg('利確', [[0, 'なし'], [10, '10pips'], [20, '20'], [40, '40'], [60, '60']], t.tpPips, (v) => { t.tpPips = v; preview(); }, 'ここまで来たら、自動でもうけを確定'),
     risk,
     footer(entryBtn, el('button', { class: 'btn ghost wide', onclick: () => pass(t) }, '今回は見送る')));
   preview();
@@ -929,7 +949,7 @@ function pageViewer(lesson, about, term) {
   const box = el('div', { class: 'mini-intro' });
   const draw = () => {
     const p = pages[i];
-    box.replaceChildren(
+    box.replaceChildren(...[
       el('p', { class: 'small' }, `「${lesson.title}」の説明 ${i + 1}/${pages.length}`),
       el('h3', {}, p.title),
       p.fig ? html(renderFig(p.fig, p.title) ?? '<span></span>') : null,
@@ -937,7 +957,7 @@ function pageViewer(lesson, about, term) {
       p.ex ? el('div', { class: 'example' }, ...p.ex.split('\n').map((t) => el('p', {}, t))) : null,
       el('div', { class: 'mini-nav' },
         el('button', { class: 'help', disabled: i === 0, onclick: () => { i--; play('tap'); draw(); } }, '◀ まえ'),
-        el('button', { class: 'help', disabled: i === pages.length - 1, onclick: () => { i++; play('tap'); draw(); } }, 'つぎ ▶')));
+        el('button', { class: 'help', disabled: i === pages.length - 1, onclick: () => { i++; play('tap'); draw(); } }, 'つぎ ▶'))].filter(Boolean));
   };
   draw();
   return box;
