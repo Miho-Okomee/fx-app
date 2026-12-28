@@ -1,6 +1,7 @@
 import { UNITS, LESSONS } from './lessons.js';
 import { HOBBIES, helpFor } from './help.js';
 import {
+  bestPage,
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
@@ -775,7 +776,7 @@ function judge(q, ok) {
     else ask();
   } }, 'つづける');
   s.footer.className = `lesson-foot sheet ${ok ? 'right' : 'bad'}`;
-  s.footer.replaceChildren(
+  s.footer.replaceChildren(...[
     el('div', { class: 'sheet-head', role: 'status' },
       el('span', { class: 'sheet-icon', 'aria-hidden': 'true' }, ok ? '✔' : '✖'),
       el('strong', {}, ok ? pick(PRAISE) : pick(CHEER)),
@@ -783,7 +784,7 @@ function judge(q, ok) {
     !ok && correct ? el('p', { class: 'answer' }, '正解：', el('b', {}, correct)) : null,
     el('p', {}, q.explain),
     helpPanel(q),
-    next);
+    next].filter(Boolean));
   next.focus({ preventScroll: true });
 }
 
@@ -853,15 +854,41 @@ function failed() {
 
 // ---------- 解説の下の「もっと簡単に」「別の例えで」「チャートで見る」 ----------
 
+const LESSON_OF = new Map(LESSONS.flatMap((l) => l.questions.map((q) => [q.id, l])));
+
+// 解説の下で、そのレッスンの図解ページを開きなおす（いちばん関係の深いページから）
+function pageViewer(lesson, q) {
+  const pages = lesson.intro;
+  let i = bestPage(pages, [q.q, q.explain, ...(q.options ?? []), ...(q.pairs ?? []).flat()].join(' '));
+  const box = el('div', { class: 'mini-intro' });
+  const draw = () => {
+    const p = pages[i];
+    box.replaceChildren(
+      el('p', { class: 'small' }, `「${lesson.title}」の説明 ${i + 1}/${pages.length}`),
+      el('h3', {}, p.title),
+      p.fig ? html(renderFig(p.fig, p.title) ?? '<span></span>') : null,
+      ...p.text.map((t) => el('p', {}, t)),
+      p.ex ? el('div', { class: 'example' }, ...p.ex.split('\n').map((t) => el('p', {}, t))) : null,
+      el('div', { class: 'mini-nav' },
+        el('button', { class: 'help', disabled: i === 0, onclick: () => { i--; play('tap'); draw(); } }, '◀ まえ'),
+        el('button', { class: 'help', disabled: i === pages.length - 1, onclick: () => { i++; play('tap'); draw(); } }, 'つぎ ▶')));
+  };
+  draw();
+  return box;
+}
+
 function helpPanel(q) {
   const help = helpFor(q);
-  if (!help) return null;
+  const lesson = LESSON_OF.get(q.id);
+  if (!help && !lesson?.intro) return null;
   const out = el('div', { class: 'help-out', 'aria-live': 'polite' });
   const likeView = () => [hobbyChips(() => out.replaceChildren(...likeView())), el('p', {}, help.like[hobby])];
+
   const views = [
-    ['💡 もっと簡単に', () => [el('p', {}, help.easy)]],
-    ['🔄 別の例えで', likeView],
-    help.chart && ['📊 チャートで見る', () => [lineChart(help.chart), el('p', {}, help.chart.caption),
+    lesson?.intro && ['📖 図で見なおす', () => [pageViewer(lesson, q)]],
+    help && ['💡 もっと簡単に', () => [el('p', {}, help.easy)]],
+    help && ['🔄 別の例えで', likeView],
+    help?.chart && ['📊 チャートで見る', () => [lineChart(help.chart), el('p', {}, help.chart.caption),
       el('p', { class: 'small' }, '説明用の架空の値動きです。実際の相場ではありません。')]],
   ].filter(Boolean);
   const buttons = views.map(([label, view]) => el('button', { class: 'help', 'aria-pressed': 'false', onclick: (e) => {

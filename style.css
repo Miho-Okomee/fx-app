@@ -165,7 +165,7 @@ a { color:var(--accent-text); font-weight:700; }
 .answer b { font-weight:800; }
 .sheet .btn { margin-top:12px; }
 @keyframes slide-up { from { transform:translateY(100%); } }
-.helps { display:flex; gap:6px; margin-top:10px; }
+.helps { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:6px; margin-top:10px; }
 .help { flex:1; padding:8px 4px; border:2px solid var(--line); border-radius:12px; background:var(--card); box-shadow:0 3px 0 var(--line-d); color:var(--text); font-size:.78rem; font-weight:800; }
 .help[aria-pressed="true"] { border-color:var(--accent); color:var(--accent-text); }
 .help-out:not(:empty) { margin-top:8px; padding:6px 14px; border:2px solid var(--line); border-radius:14px; background:var(--card); animation:rise .25s; }
@@ -309,3 +309,10 @@ a { color:var(--accent-text); font-weight:700; }
 .intro-nav .btn { flex:1; }
 .intro-nav .btn + .btn { margin-top:0; }
 .intro-nav .btn.primary { flex:2; }
+
+/* 解説の下で開く図解ページ */
+.mini-intro { background:var(--card); border-radius:14px; padding:12px; margin-top:8px; color:var(--text); }
+.mini-intro h3 { margin:2px 0 8px; font-size:16px; }
+.mini-intro p { margin:6px 0; }
+.mini-nav { display:flex; justify-content:space-between; gap:8px; margin-top:10px; }
+.mini-nav .help[disabled] { opacity:.4; }

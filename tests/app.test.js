@@ -143,3 +143,16 @@ test('毎日のお知らせ: 今日勉強したら今日の分は出さない', 
   assert.equal(reminderPlan(new Date(2026, 11, 28, 21), '20:00')[0].at.getDate(), 29);
   assert.equal(new Set(all.map((n) => n.id)).size, all.length);
 });
+
+test('解説の「図で見なおす」は、問題に合う説明ページを開く', async () => {
+  const { bestPage } = await import('../src/logic.js');
+  const { LESSONS } = await import('../src/lessons.js');
+  const lesson = LESSONS.find((l) => l.id === 'what-is-fx');
+  const page = (id) => {
+    const q = lesson.questions.find((x) => x.id === id);
+    return lesson.intro[bestPage(lesson.intro, [q.q, q.explain, ...(q.options ?? [])].join(' '))].title;
+  };
+  assert.match(page('a1'), /ロング/);
+  assert.match(page('a3'), /円安/);
+  assert.ok(LESSONS.every((l) => l.intro?.length >= 3), 'すべてのレッスンに図解ページがある');
+});

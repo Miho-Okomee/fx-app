@@ -164,3 +164,24 @@ export function awardBadges(progress, context) {
   const earned = BADGES.filter((b) => !p.badges.includes(b.id) && b.test(p, context));
   return { progress: earned.length ? { ...p, badges: [...p.badges, ...earned.map((b) => b.id)] } : p, earned };
 }
+
+// 問題文・解説と、いちばん言葉が重なる説明ページの番号（2文字のかたまりで比べる）
+const bigrams = (text) => {
+  const s = String(text).replace(/[\s、。！？「」（）()・:：,.]/g, '');
+  const out = new Set();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+};
+export function bestPage(pages, text) {
+  const want = bigrams(text);
+  let best = 0;
+  let bestScore = -1;
+  pages.forEach((p, i) => {
+    const have = bigrams([p.title, ...p.text, p.ex ?? ''].join(''));
+    let score = 0;
+    want.forEach((b) => { if (have.has(b)) score++; });
+    score /= Math.sqrt(have.size || 1);
+    if (score > bestScore) { bestScore = score; best = i; }
+  });
+  return best;
+}
