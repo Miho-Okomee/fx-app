@@ -174,7 +174,7 @@ const KINDS = {
     const n = candles.length;
     let body = '';
     candles.forEach(([o, h, l, c, name], i) => {
-      const cx = annotate && n === 1 ? 110 : 160 + (i - (n - 1) / 2) * 130;
+      const cx = annotate && n === 1 ? 140 : 160 + (i - (n - 1) / 2) * 130;
       const up = c >= o;
       const col = '--candle-line'; // どの画面の色でも、陽線は白・陰線は黒
       body += `<line x1="${cx}" y1="${y(h)}" x2="${cx}" y2="${y(l)}" style="stroke:var(${col});stroke-width:3"/>`
@@ -187,7 +187,7 @@ const KINDS = {
             + t(tx, y(v) + 4, esc(text), { size: 12, anchor: side > 0 ? 'start' : 'end', halo: true });
         };
         body += tag(h, '高値（一番高い）', 1) + tag(l, '安値（一番安い）', 1)
-          + tag(o, up ? '始値' : '始値', -1) + tag(c, '終値', -1);
+          + (Math.abs(y(o) - y(c)) < 14 ? tag(c, '始値＝終値', -1) : tag(o, '始値', -1) + tag(c, '終値', -1));
       }
     });
     if (caption) body += t(160, 188, esc(caption), { size: 12, color: '--sub', weight: 700 });

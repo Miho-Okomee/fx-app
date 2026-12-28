@@ -1,5 +1,5 @@
 // 通信できるときは最新を取得し、圏外では保存した分を使う
-const CACHE = 'pips-dojo-v11';
+const CACHE = 'pips-dojo-v12';
 const FILES = ['./', 'index.html', 'style.css', 'src/app.js', 'src/lessons.js', 'src/logic.js', 'src/sim.js', 'src/remind.js', 'src/figs.js', 'src/glossary.js', 'src/terms.js', 'src/intros/index.js', 'src/intros/u1.js', 'src/intros/u2.js', 'src/intros/u3.js', 'src/intros/u4.js', 'src/intros/u5.js', 'src/intros/a.js', 'src/intros/b.js', 'src/intros/c.js', 'src/intros/d.js', 'src/intros/e.js', 'src/q.js', 'src/units/a.js', 'src/units/b.js', 'src/units/c.js', 'src/units/d.js', 'src/units/e.js', 'src/help.js', 'src/mascot.js', 'src/sound.js', 'src/effects.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
