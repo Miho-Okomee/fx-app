@@ -32,3 +32,13 @@ npm test
 
 ## 公開とアプリ化
 GitHubの Settings → Pages で公開元ブランチとフォルダ `/ (root)` を選ぶと公開されます。ホーム画面に追加でき、一度開けばオフラインでも使えます。
+
+## Androidアプリ（テスト版）
+このブランチにプッシュするたびに、GitHub Actions がAPKを作って Releases の `android-latest` に置きます。
+
+1. Androidスマホで https://github.com/Miho-Okomee/fx-app/releases/tag/android-latest を開く
+2. `pips-dojo.apk` をダウンロードして開く
+3. 「提供元不明のアプリ」の許可を求められたら、ダウンロードに使ったブラウザに許可する
+
+テスト版は公開している鍵で署名しています。Google Playに出すときは、別の秘密の鍵で署名し直します。
+手元でAndroidプロジェクトを更新するときは `npm run android:sync`（Node 24以上）。
