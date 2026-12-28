@@ -1004,7 +1004,7 @@ function helpPanel(q) {
   return el('div', {}, el('div', { class: 'helps' }, ...buttons), out);
 }
 
-function lineChart({ points, marks, lines, caption }) {
+function lineChart({ points, marks = [], lines = [], caption }) {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 320 180');
