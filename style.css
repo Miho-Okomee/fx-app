@@ -297,3 +297,15 @@ a { color:var(--accent-text); font-weight:700; }
 .remind-offer { text-align:left; margin-top:12px; }
 .remind-offer p { margin:6px 0 0; }
 .setting.col > .setting { width:100%; }
+
+/* ---------- 図解ページ ---------- */
+.page-count { font-weight:800; color:var(--sub); font-size:.85rem; white-space:nowrap; }
+.intro-page h2 { margin:0 0 8px; font-size:1.25rem; }
+.intro-page p { margin:10px 0 0; line-height:1.75; font-weight:600; }
+.fig { display:block; width:100%; height:auto; margin:6px 0 4px; background:var(--bg); border-radius:14px; }
+.example { margin-top:12px; padding:10px 12px; border-radius:12px; background:var(--okbg); border-left:5px solid var(--ok); }
+.example p { margin:2px 0; font-weight:800; line-height:1.6; }
+.intro-nav { display:flex; gap:10px; }
+.intro-nav .btn { flex:1; }
+.intro-nav .btn + .btn { margin-top:0; }
+.intro-nav .btn.primary { flex:2; }

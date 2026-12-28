@@ -4,6 +4,7 @@ import {
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
+import { FIGS } from './figs.js';
 import { reminderPlan, REMIND_DAYS, REMIND_BASE_ID, DEFAULT_TIME } from './remind.js';
 import { makeCandles, runTrade, judgeRules, tradeXp, trendOf, trendWord, sma, SHOWN, PIP } from './sim.js';
 import { mascot } from './mascot.js';
@@ -583,13 +584,39 @@ function lessonSheet(lesson, done) {
     el('p', { class: 'kind' }, UNIT_OF.get(lesson.id)),
     el('h2', { id: 'sheet-title' }, lesson.title),
     el('p', {}, `${lesson.questions.length}問${done ? '・クリア済み' : ''}`),
-    el('button', { class: 'btn wide', onclick: () => showTips(lesson) }, done ? '📖 ポイントを読み直す' : '📖 まずポイントを読む'),
-    el('button', { class: 'btn primary wide', onclick: () => start(lesson.questions, lesson.id) }, done ? 'もう一度' : 'スタート')));
+    done ? el('button', { class: 'btn wide', onclick: () => showTips(lesson) }, lesson.intro ? '📖 図で学び直す' : '📖 ポイントを読み直す') : null,
+    el('button', { class: 'btn primary wide', onclick: () => (done ? start(lesson.questions, lesson.id) : showTips(lesson)) }, done ? 'もう一度' : 'スタート')));
   app.append(dlg);
   dlg.querySelector('.btn.primary').focus();
 }
 
+// 図解つきの説明を1ページずつ見せる
+function showIntro(lesson, i = 0) {
+  const pages = lesson.intro;
+  const page = pages[i];
+  const last = i === pages.length - 1;
+  show(
+    el('div', { class: 'lesson-top' },
+      el('button', { class: 'icon-btn', 'aria-label': 'ホームにもどる', onclick: home }, '✕'),
+      el('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(pages.length), 'aria-valuenow': String(i + 1), 'aria-label': '説明の進み具合' },
+        el('div', { class: 'bar-fill', style: `width:${((i + 1) / pages.length) * 100}%` })),
+      el('span', { class: 'page-count' }, `${i + 1}/${pages.length}`)),
+    speaker(i === pages.length - 1 ? 'happy' : 'normal', page.say ?? ''),
+    el('article', { class: 'card intro-page' },
+      el('h2', {}, page.title),
+      page.fig ? html(FIGS[page.fig]()) : null,
+      ...page.text.map((p) => el('p', {}, p)),
+      page.ex ? el('div', { class: 'example' }, ...page.ex.split('\n').map((p) => el('p', {}, p))) : null),
+    footer(el('div', { class: 'intro-nav' },
+      i > 0 ? el('button', { class: 'btn', onclick: () => { play('tap'); showIntro(lesson, i - 1); } }, 'もどる') : null,
+      el('button', { class: 'btn primary', onclick: () => { play('tap'); last ? start(lesson.questions, lesson.id) : showIntro(lesson, i + 1); } }, last ? '問題に挑戦' : '次へ'))));
+}
+
 function showTips(lesson) {
+  if (lesson.intro) {
+    showIntro(lesson);
+    return;
+  }
   const tips = lesson.tips ?? lesson.guide;
   show(
     el('div', { class: 'lesson-top' },
