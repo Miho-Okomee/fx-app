@@ -340,3 +340,12 @@ a { color:var(--accent-text); font-weight:700; }
 .howto-steps li { margin:6px 0; }
 .howto-steps b { display:block; }
 .howto-steps span { font-size:.9rem; }
+
+/* レッスン完了：今日覚えたこと */
+.recap { text-align:left; margin-top:14px; }
+.recap h2 { margin:0 0 6px; font-size:1.05rem; }
+.recap ol { margin:0; padding-left:1.4em; }
+.recap li { margin:4px 0; }
+.recap-item { all:unset; cursor:pointer; font-weight:700; text-decoration:underline dotted 2px; text-decoration-color:var(--line-d); text-underline-offset:4px; }
+.recap li.weak .recap-item { color:var(--ng-text); text-decoration-color:var(--ng); }
+.recap li small { display:block; color:var(--ng-text); font-weight:700; }

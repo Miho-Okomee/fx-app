@@ -915,12 +915,29 @@ function complete() {
         stat('タイム', el('b', {}, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`), '--accent-text')),
       streak > streakBefore ? el('div', { class: 'streak-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🔥'), `${streak}日連続！`) : null,
       !goalBefore && todayXp(progress) >= DAILY_GOAL ? el('div', { class: 'streak-card goal-card' }, el('span', { class: 'flame', 'aria-hidden': 'true' }, '🎯'), '今日の目標達成！') : null,
+      recapCard(s),
       rewards(earned, rankUp),
       remindOffer()),
     footer(el('button', { class: 'btn primary wide', onclick: home }, 'つづける')));
   play('complete');
   confetti();
   countUp(xpEl, xp);
+}
+
+// 「今日覚えたこと」：説明ページの見出しをふり返る。まちがえた問題に関係するページには印
+function recapCard(s) {
+  const lesson = s.lessonId && LESSONS.find((l) => l.id === s.lessonId);
+  if (!lesson?.intro) return null;
+  const weak = new Set([...s.wrong].map((id) => {
+    const q = lesson.questions.find((x) => x.id === id);
+    return q && bestPage(lesson.intro, [q.q, q.explain, ...(q.options ?? []), ...(q.pairs ?? []).flat()].join(' '));
+  }).filter((i) => i != null));
+  return el('section', { class: 'card recap' },
+    el('h2', {}, '📝 今日覚えたこと'),
+    el('ol', {}, ...lesson.intro.map((p, i) => el('li', { class: weak.has(i) ? 'weak' : '' },
+      el('button', { class: 'recap-item', onclick: () => { play('tap'); showIntro(lesson, i); } }, p.title),
+      weak.has(i) ? el('small', {}, 'もう一度読むとよい所') : null))),
+    el('p', { class: 'small' }, 'タップすると、そのページを読み直せるでやんす。'));
 }
 
 function failed() {
