@@ -1098,6 +1098,10 @@ document.addEventListener('keydown', (e) => {
 
 home();
 
+// 最初の画面を出してから、丸ゴシックの文字を読み込む（届くまでは端末の文字で表示）
+const loadFont = () => document.head.append(el('link', { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap' }));
+introsReady.then(() => (window.requestIdleCallback ?? setTimeout)(loadFont));
+
 // Androidアプリ: 戻るボタンでホームへ。ホームの「学ぶ」でもう一度押すと閉じる
 const nativeApp = window.Capacitor?.Plugins?.App;
 nativeApp?.addListener('backButton', () => {

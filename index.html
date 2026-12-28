@@ -11,8 +11,7 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- 丸ゴシックは画面を待たせずに読み込む（届くまでは端末の文字で表示） -->
-  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+  <!-- 丸ゴシックは、最初の画面を出したあとに src/app.js から読み込む（遅い回線でアプリの読み込みを邪魔しないため） -->
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap"></noscript>
   <link rel="stylesheet" href="style.css">
 </head>
