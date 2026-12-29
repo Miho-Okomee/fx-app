@@ -364,3 +364,32 @@ a { color:var(--accent-text); font-weight:700; }
 .backup-btns { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
 .backup-btns .btn { flex:1; }
 .backup-code { width:100%; box-sizing:border-box; margin:8px 0; padding:10px; border:2px solid var(--line); border-radius:12px; background:var(--bg); color:var(--text); font:12px/1.4 ui-monospace, monospace; word-break:break-all; }
+
+/* 本番に向けた道具 */
+.tools { display:flex; flex-direction:column; gap:8px; }
+.tool-row { display:flex; align-items:center; gap:12px; width:100%; padding:12px; border:2px solid var(--line); border-radius:16px; background:var(--card); color:var(--text); text-align:left; box-shadow:0 3px 0 var(--line-d); }
+.tool-row b { display:block; font-size:1rem; }
+.tool-row small { display:block; color:var(--sub); font-weight:700; font-size:.8rem; line-height:1.35; }
+.tool-icon { font-size:1.6rem; flex:none; }
+.tool-go { margin-left:auto; font-size:1.6rem; color:var(--sub); }
+.sub-head { display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.sub-head .page-title { margin:0; font-size:1.3rem; }
+.sub-head .back { padding:8px 12px; width:auto; }
+.lot-field { display:block; margin:10px 0; font-weight:800; font-size:.9rem; }
+.lot-field small { display:block; color:var(--sub); font-weight:700; font-size:.75rem; }
+.lot-input { display:flex; align-items:center; gap:8px; margin-top:4px; }
+.lot-input input { flex:1; min-width:0; padding:12px 14px; border:2px solid var(--line); border-radius:14px; background:var(--bg); color:var(--text); font-size:1.2rem; font-weight:800; }
+.lot-result { margin:12px 0; padding:16px; border-radius:20px; background:var(--card); border:3px solid var(--accent); text-align:center; }
+.lot-big { margin:4px 0 10px; font-size:1.7rem; font-weight:900; color:var(--accent-text); }
+.lot-big.ng { color:var(--ng-text); font-size:1.3rem; }
+.lot-list { list-style:none; margin:0; padding:0; text-align:left; }
+.lot-list li { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px dashed var(--line); font-weight:700; font-size:.9rem; }
+.lot-list li b { white-space:nowrap; }
+.small.warn { color:var(--ng-text); font-weight:800; }
+.center { text-align:center; }
+.missions { list-style:none; margin:10px 0; padding:0; display:flex; flex-direction:column; gap:10px; }
+.mission summary { display:flex; align-items:center; gap:10px; cursor:pointer; font-size:1rem; list-style:none; }
+.mission summary::-webkit-details-marker { display:none; }
+.mission.done { border-color:var(--ok); }
+.mission-steps { margin:6px 0; padding-left:1.4em; font-weight:700; line-height:1.6; }
+.mission-btns { display:flex; flex-direction:column; gap:8px; margin-top:10px; }

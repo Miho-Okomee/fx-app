@@ -10,6 +10,8 @@ export const newProgress = () => ({
   sim: { balance: 100000, history: [] },
   checklist: {},
   badges: [],
+  missions: {}, // デモ取引ミッションのID → クリアした日
+  exam: { best: 0, tries: 0, passed: false }, // 卒業テスト
   recall: {}, // 問題ID → { box: 何回続けて思い出せたか, next: 次におさらいする日 }
 });
 
@@ -20,6 +22,8 @@ export function upgrade(saved) {
   p.stats = { ...base.stats, ...saved?.stats };
   p.daily = { ...base.daily, ...saved?.daily };
   p.recall = { ...saved?.recall };
+  p.missions = { ...saved?.missions };
+  p.exam = { ...base.exam, ...saved?.exam };
   p.sim = { ...base.sim, ...saved?.sim };
   p.checklist = { ...saved?.checklist };
   p.badges = [...(saved?.badges ?? [])];
@@ -158,6 +162,8 @@ export const BADGES = [
   ['rule10', '🛡️', '規律の人', 'ルールを守った模擬トレード10回', (p) => p.stats.ruleTrades >= 10],
   ['rule30', '⚔️', '実戦の準備', 'ルールを守った模擬トレード30回', (p) => p.stats.ruleTrades >= 30],
   ['black', '🥋', '黒帯', '段位が黒帯になる', (p) => p.xp >= RANKS.at(-1)[1]],
+  ['mission', '📱', 'デモの達人', 'デモ取引ミッションをすべてクリア', (p, c) => Object.keys(p.missions ?? {}).length >= (c.missions ?? Infinity)],
+  ['grad', '🎓', '卒業', '卒業テストに合格', (p) => p.exam?.passed],
 ].map(([id, icon, name, desc, test]) => ({ id, icon, name, desc, test }));
 
 // まだ持っていないバッジのうち、条件を満たしたものを付ける
@@ -247,4 +253,22 @@ export function importCode(code) {
   } catch {
     return null;
   }
+}
+
+// デモ取引ミッションをクリア（1回だけXPがもらえる）。もう一度押すと取り消し（XPはそのまま）
+export function toggleMission(progress, id, xp, now = new Date()) {
+  const p = upgrade(progress);
+  if (p.missions[id]) {
+    const { [id]: _, ...rest } = p.missions;
+    return { ...p, missions: rest };
+  }
+  const first = !p.missionXp?.includes(id);
+  const next = first ? addXp(p, xp, now) : p;
+  return { ...next, missions: { ...p.missions, [id]: dayKey(now) }, missionXp: [...(p.missionXp ?? []), ...(first ? [id] : [])] };
+}
+
+// 卒業テストの結果を記録
+export function recordExam(progress, score, passed) {
+  const p = upgrade(progress);
+  return { ...p, exam: { best: Math.max(p.exam.best, score), tries: p.exam.tries + 1, passed: p.exam.passed || passed } };
 }

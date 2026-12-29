@@ -1,4 +1,6 @@
 import { UNITS, LESSONS, introsReady } from './lessons.js';
+import { lotSize, MIN_UNIT, pickExam, examResult, EXAM_PASS } from './tools.js';
+import { MISSIONS, MISSION_XP } from './missions.js';
 
 // 図解ページは後から届く。届く前にレッスンや問題を開こうとしたら、届いてから開く
 let introsLoaded = false;
@@ -6,7 +8,7 @@ introsReady.then(() => { introsLoaded = true; });
 const afterIntros = (fn) => { toast('読みこみ中でやんす…'); introsReady.then(fn); };
 import { HOBBIES, helpFor } from './help.js';
 import {
-  bestPage, dueRecall, RECALL_SIZE, recalledToday, exportCode, importCode,
+  bestPage, dueRecall, RECALL_SIZE, recalledToday, exportCode, importCode, toggleMission, recordExam,
   MAX_HEARTS, DAILY_GOAL, QUEST_BONUS, RULE_SCORE, BADGES, newProgress, upgrade, currentStreak, todayXp, finishSession, recordTrade,
   resetSim, isUnlocked, parseNumber, rankFor, dailyQuests, questsClaimed, claimQuests, awardBadges,
 } from './logic.js';
@@ -173,7 +175,7 @@ function remindOffer() {
 // 進捗を更新して保存し、新しいバッジと昇段を返す
 function commit(next) {
   const before = rankFor(progress.xp).index;
-  const res = awardBadges(next, { lessons: LESSONS.length });
+  const res = awardBadges(next, { lessons: LESSONS.length, missions: MISSIONS.length });
   progress = res.progress;
   save();
   syncReminders();
@@ -491,6 +493,8 @@ const CHECKLIST = [
   ['lessons', 'レッスンの8割以上をクリアした', (p) => p.done.length >= Math.ceil(LESSONS.length * 0.8)],
   ['trades', 'ルールを守った模擬トレードが30回', (p) => p.stats.ruleTrades >= 30],
   ['score', '直近20回の規律スコアの平均が80点以上', (p) => p.sim.history.length >= 20 && avgScore(p, 20) >= RULE_SCORE],
+  ['exam', `卒業テストで${EXAM_PASS}点以上をとった`, (p) => p.exam.passed],
+  ['missions', 'デモ取引ミッションをすべてクリアした', (p) => MISSIONS.every((m) => p.missions[m.id])],
   ['demo', '金融庁に登録された会社のデモ口座で1か月練習した'],
   ['money', '生活費とは別の、なくなっても困らないお金だけを使うと決めた'],
   ['limit', '1回の損失を資金の1〜2%までと決めて書き出した'],
@@ -541,6 +545,7 @@ function simView() {
         el('span', {}, t.day.slice(5).replace('-', '/')),
         el('b', { class: t.pnl > 0 ? 'plus' : t.pnl < 0 ? 'minus' : '' }, t.pnl === 0 ? '±0円' : yen(t.pnl)),
         el('span', { class: t.score >= RULE_SCORE ? 'plus' : 'minus' }, `${t.score}点`))))) : null,
+    toolsCard(),
     checklistCard(),
     el('p', { class: 'note' }, '練習用の架空の値動きです。実際の相場や将来の値動きとは関係ありません。'),
   ];
@@ -823,7 +828,7 @@ function ask() {
   s.bar = el('div', { class: 'bar', role: 'progressbar', 'aria-label': '進み具合', 'aria-valuemin': '0', 'aria-valuemax': String(s.total), 'aria-valuenow': String(s.solved) }, s.barFill);
   s.heartsEl = s.lessonId
     ? el('span', { class: 'hearts', title: 'ハート' }, el('span', { 'aria-hidden': 'true' }, '❤️'), el('b', {}, String(s.hearts)))
-    : el('span', { class: 'pill' }, s.mode === 'recall' ? 'おさらい' : '復習');
+    : el('span', { class: 'pill' }, s.mode === 'recall' ? 'おさらい' : s.mode === 'exam' ? '卒業テスト' : '復習');
   s.speaker = el('div', { class: 'speaker' }, mascot('normal'), el('h2', { class: 'bubble question' }, q.q));
   const check = el('button', { class: 'btn primary wide', disabled: true }, 'チェックする');
   s.footer = footer(check);
@@ -981,6 +986,7 @@ const stat = (label, value, color) => el('div', { class: 'stat', style: `--c:var
 
 function complete() {
   const s = session;
+  if (s.mode === 'exam') { examComplete(); return; }
   const perfect = s.wrong.size === 0;
   const xp = s.total * 2 + (perfect ? 5 : 0);
   // 復習では一度で正解できた問題を苦手リストから外す
@@ -1180,4 +1186,165 @@ nativeApp?.addListener('resume', syncReminders); // 日付が変わってから�
 
 if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
   navigator.serviceWorker.register('sw.js').catch(() => { /* 使えない環境では通常のWebページとして動く */ });
+}
+
+
+// ---------- 本番に向けた道具：ロット計算機・デモ取引ミッション・卒業テスト ----------
+function toolsCard() {
+  const done = MISSIONS.filter((m) => progress.missions[m.id]).length;
+  const row = (icon, title, sub, onclick) => el('button', { class: 'tool-row', onclick: () => { play('tap'); onclick(); } },
+    el('span', { class: 'tool-icon', 'aria-hidden': 'true' }, icon),
+    el('span', {}, el('b', {}, title), el('small', {}, sub)),
+    el('span', { class: 'tool-go', 'aria-hidden': 'true' }, '›'));
+  return el('section', { class: 'card tools' },
+    el('div', { class: 'card-head' }, el('strong', {}, '本番に向けた道具')),
+    row('🧮', 'ロット計算機', '損切りの幅から「何通貨まで持っていいか」を計算', lotView),
+    row('📱', 'デモ取引ミッション', `本物のアプリのデモ口座でやってみる（${done}/${MISSIONS.length}）`, missionsView),
+    row('🎓', '卒業テスト', progress.exam.tries ? `最高${progress.exam.best}点${progress.exam.passed ? '・合格ずみ' : ''}（${EXAM_PASS}点で合格）` : `全ユニットから${UNITS.length * 2}問（${EXAM_PASS}点で合格）`, examIntro));
+}
+
+const back = () => { tab = 'sim'; home(); };
+const subPage = (title, ...children) => show(
+  el('header', { class: 'sub-head' },
+    el('button', { class: 'btn ghost back', 'aria-label': '実戦道場にもどる', onclick: back }, '‹ もどる'),
+    el('h1', { class: 'page-title' }, title)),
+  ...children);
+
+// --- ロット計算機 ---
+const LOT_KEY = 'pips-dojo-lot';
+const PAIRS = [
+  ['usdjpy', 'ドル円', 'jpy', 150], ['eurjpy', 'ユーロ円', 'jpy', 160], ['gbpjpy', 'ポンド円', 'jpy', 190], ['eurusd', 'ユーロドル', 'usd', 1.08],
+];
+function lotView() {
+  const saved = (() => { try { return JSON.parse(storage.get(LOT_KEY) ?? '{}') ?? {}; } catch { return {}; } })();
+  const st = { balance: 100000, riskPct: 2, stopPips: 20, pair: 'usdjpy', rate: 150, usdjpy: 150, ...saved };
+  const num = (label, key, unit, opts = {}) => {
+    const input = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: opts.step ?? 'any', value: String(st[key]), 'aria-label': label,
+      oninput: () => { st[key] = Number(input.value); draw(); } });
+    return el('label', { class: 'lot-field' }, el('span', {}, label, opts.hint ? el('small', {}, opts.hint) : null), el('span', { class: 'lot-input' }, input, el('b', {}, unit)));
+  };
+  const result = el('div', { class: 'lot-result', 'aria-live': 'polite' });
+  const rateBox = el('div', {});
+  const pairOf = () => PAIRS.find((x) => x[0] === st.pair);
+  const drawRate = () => {
+    const [, name, quote] = pairOf();
+    rateBox.replaceChildren(...[num(`今の${name}の値段`, 'rate', quote === 'jpy' ? '円' : 'ドル', { hint: '必要な証拠金の計算に使う。だいたいでOK' }),
+      quote === 'usd' ? num('今のドル円の値段', 'usdjpy', '円', { hint: 'ドルの損益を円になおすのに使う' }) : null].filter(Boolean));
+  };
+  const draw = () => {
+    storage.set(LOT_KEY, JSON.stringify(st));
+    const [, name, quote] = pairOf();
+    const r = lotSize({ ...st, quote });
+    if (!r) { result.replaceChildren(el('p', { class: 'small' }, '数字を入れてね。')); return; }
+    if (r.tooSmall) {
+      result.replaceChildren(el('p', { class: 'lot-big ng' }, '最小単位でも多すぎ'),
+        el('p', {}, `この条件では、最小の${MIN_UNIT.toLocaleString('ja-JP')}通貨でも1回の損が${r.riskYen.toLocaleString('ja-JP')}円を超えるでやんす。`),
+        el('p', { class: 'small' }, '損切りの幅をせまくできる場面を待つか、見送るのが正解でやんす。'));
+      return;
+    }
+    result.replaceChildren(...[
+      el('p', { class: 'small' }, `${name}で持っていいのは`),
+      el('p', { class: 'lot-big' }, `${r.units.toLocaleString('ja-JP')}通貨まで`),
+      el('ul', { class: 'lot-list' },
+        el('li', {}, '損切りにかかったときの損', el('b', {}, `約${r.lossYen.toLocaleString('ja-JP')}円`)),
+        el('li', {}, '1pip動いたときの損益', el('b', {}, `約${r.perPipYen.toLocaleString('ja-JP')}円`)),
+        el('li', {}, '必要な証拠金（25倍のとき）', el('b', {}, `約${r.marginYen.toLocaleString('ja-JP')}円`)),
+        el('li', {}, '実際のレバレッジ', el('b', {}, `約${r.leverage}倍`))),
+      r.leverage > 10 ? el('p', { class: 'small warn' }, '⚠️ 資金にくらべて大きな取引（10倍こえ）でやんす。損切りがせまいほど量は大きくなるので、急な値動きで損切りの値段より不利に決済されると、予定より大きく負けるでやんす。慣れるまでは、これより少ない量でも大丈夫でやんす。') : null].filter(Boolean));
+  };
+  const howCalc = el('details', { class: 'card howto' },
+    el('summary', {}, 'どうやって計算しているの？'),
+    el('ol', {},
+      el('li', {}, '「1回で負けてもいい額」＝ 資金 × 割合。10万円の2%なら2,000円でやんす。'),
+      el('li', {}, '「1通貨あたりの損」＝ 損切りまでの幅。ドル円の20pipは0.20円でやんす。'),
+      el('li', {}, '2,000円 ÷ 0.20円 ＝ 10,000通貨。これより多く持つと、損切りにかかったとき2%を超えて負けるでやんす。'),
+      el('li', {}, `会社の最小単位（多くは${MIN_UNIT.toLocaleString('ja-JP')}通貨）に合わせて、切り捨てているでやんす。`)));
+  drawRate(); draw();
+  subPage('🧮 ロット計算機',
+    speaker('normal', '量は気分で決めずに、「負けてもいい額」から逆算するでやんす。損切りの位置を先に決めてから使ってね。'),
+    el('section', { class: 'card lot' },
+      seg('通貨ペア', PAIRS.map(([v, n]) => [v, n]), st.pair, (v) => { st.pair = v; st.rate = pairOf()[3]; drawRate(); draw(); }),
+      num('口座のお金（資金）', 'balance', '円', { step: '10000' }),
+      seg('1回で負けてもいい割合', [[1, '1%'], [2, '2%'], [3, '3%']], st.riskPct, (v) => { st.riskPct = v; draw(); }, 'はじめは1〜2%がおすすめ'),
+      num('損切りまでの幅', 'stopPips', 'pip', { step: '1', hint: '入る値段から損切りの値段までの距離' }),
+      rateBox),
+    result, howCalc,
+    el('p', { class: 'note' }, '計算の目安です。実際の最小単位・証拠金・レートは、お使いの会社の画面で確かめてください。急な値動きでは、損切りの値段より不利な値段で決済されることもあります。'));
+}
+
+// --- デモ取引ミッション ---
+function missionsView() {
+  const done = MISSIONS.filter((m) => progress.missions[m.id]).length;
+  subPage('📱 デモ取引ミッション',
+    speaker(done === MISSIONS.length ? 'wow' : 'normal', done === MISSIONS.length ? '全部クリア！ 本物のアプリの操作は、もう指が覚えているでやんす。' : 'アプリで習ったことを、本物の取引アプリの「デモ口座」でやってみるでやんす。お金は使わないから、何回まちがえても大丈夫でやんす！'),
+    el('div', { class: 'qbar', role: 'progressbar', 'aria-label': 'クリアしたミッション', 'aria-valuemin': '0', 'aria-valuemax': String(MISSIONS.length), 'aria-valuenow': String(done) },
+      el('i', { style: `width:${(done / MISSIONS.length) * 100}%` })),
+    el('p', { class: 'small center' }, `${done}/${MISSIONS.length} クリア・はじめてのクリアで +${MISSION_XP}XP`),
+    el('ol', { class: 'missions' }, ...MISSIONS.map((m) => missionItem(m))),
+    el('p', { class: 'note' }, '画面の名前や場所は、アプリやその更新によってちがうことがあります。見つからないときは、お使いの会社の公式マニュアルで確かめてください。デモ口座の結果は、本番の結果を約束するものではありません。'));
+}
+
+function missionItem(m) {
+  const ok = !!progress.missions[m.id];
+  const lesson = LESSONS.find((l) => l.id === m.lesson);
+  return el('li', { class: `card mission ${ok ? 'done' : ''}` },
+    el('details', {},
+      el('summary', {}, el('span', { class: 'tool-icon', 'aria-hidden': 'true' }, ok ? '✅' : m.icon), el('b', {}, m.title)),
+      el('p', {}, el('strong', {}, 'やること：'), m.goal),
+      el('ol', { class: 'mission-steps' }, ...m.steps.map((t) => el('li', {}, t))),
+      el('p', { class: 'small' }, '💡 ', m.why),
+      el('div', { class: 'mission-btns' },
+        lesson ? el('button', { class: 'btn ghost', onclick: () => { play('tap'); lessonSheet(lesson, progress.done.includes(lesson.id)); } }, `📖 「${lesson.title}」を復習`) : null,
+        m.id === 'm-calc' ? el('button', { class: 'btn ghost', onclick: lotView }, '🧮 ロット計算機を開く') : null,
+        el('button', { class: `btn ${ok ? 'ghost' : 'primary'}`, onclick: () => {
+          const had = progress.xp;
+          const { earned, rankUp } = commit(toggleMission(progress, m.id, MISSION_XP));
+          play(ok ? 'tap' : 'correct');
+          if (!ok) toast(progress.xp > had ? `ミッションクリア！ +${MISSION_XP}XP` : 'ミッションクリア！');
+          if (earned.length || rankUp) toast(`${earned.map((b) => `${b.icon}${b.name}`).join('・')}${rankUp ? ` ${rankUp.name}に昇段！` : ''}`);
+          missionsView();
+          const again = app.querySelectorAll('.mission details')[MISSIONS.indexOf(m)];
+          again?.scrollIntoView({ block: 'center' });
+        } }, ok ? 'クリアを取り消す' : 'できた！'))));
+}
+
+// --- 卒業テスト ---
+function examIntro() {
+  const cleared = progress.done.length;
+  subPage('🎓 卒業テスト',
+    speaker('normal', `全部のユニットから${UNITS.length * 2}問、まんべんなく出るでやんす。${EXAM_PASS}点以上で合格！ 本番前の「わかっているか」の確認に使ってね。`),
+    el('section', { class: 'card' },
+      el('ul', { class: 'lot-list' },
+        el('li', {}, '問題の数', el('b', {}, `${UNITS.length * 2}問`)),
+        el('li', {}, '合格ライン', el('b', {}, `${EXAM_PASS}点`)),
+        el('li', {}, 'ハート', el('b', {}, 'なし（最後まで解ける）')),
+        el('li', {}, 'これまでの最高点', el('b', {}, progress.exam.tries ? `${progress.exam.best}点` : 'まだ'))),
+      el('p', { class: 'small' }, '点数は「1回目で正解したか」で決まるでやんす。まちがえた問題は、最後にもう一度出るでやんす。')),
+    cleared < LESSONS.length * 0.8 ? el('p', { class: 'small warn' }, `まだクリアしていないレッスンからも出るでやんす（クリア ${cleared}/${LESSONS.length}）。腕だめしにどうぞ！`) : null,
+    el('button', { class: 'btn primary wide', onclick: () => start(pickExam(UNITS), null, 'exam') }, 'テストを始める'));
+}
+
+function examComplete() {
+  const s = session;
+  const r = examResult(UNITS, [...s.ids], [...s.wrong]);
+  const { earned, rankUp } = commit(recordExam({ ...progress, mistakes: [...new Set([...progress.mistakes, ...s.wrong])] }, r.score, r.passed));
+  show(
+    el('section', { class: 'result' },
+      mascot(r.passed ? 'wow' : 'normal', r.passed ? 'jump' : ''),
+      el('h1', {}, r.passed ? '卒業テスト合格！' : 'もう少しでやんす'),
+      el('div', { class: 'stats-row' },
+        stat('点数', el('b', {}, `${r.score}点`), r.passed ? '--ok-text' : '--ng-text'),
+        stat('合格ライン', el('b', {}, `${EXAM_PASS}点`), '--accent-text'),
+        stat('最高点', el('b', {}, `${progress.exam.best}点`), '--gold-text')),
+      r.passed
+        ? el('p', { class: 'lead' }, '基本はしっかり身についているでやんす！ 次は「本番前チェックリスト」と「デモ取引ミッション」で、手を動かす練習でやんす。合格しても、もうかることが約束されたわけではないので、小さく始めるでやんす。')
+        : el('p', { class: 'lead' }, 'まちがえた問題は「復習」にたまっているでやんす。下のレッスンを読み直してから、もう一度ちょうせんしてね。'),
+      r.weak.length ? el('section', { class: 'card recap' },
+        el('h2', {}, '📖 読み直すとよいレッスン'),
+        el('ul', {}, ...r.weak.flatMap((u) => u.lessons.map((l) => el('li', {},
+          el('button', { class: 'recap-item', onclick: () => { play('tap'); lessonSheet(l, progress.done.includes(l.id)); } }, l.title), el('small', {}, u.title)))))) : null,
+      rewards(earned, rankUp)),
+    footer(el('button', { class: 'btn primary wide', onclick: back }, 'つづける')));
+  play('complete');
+  if (r.passed) confetti();
 }

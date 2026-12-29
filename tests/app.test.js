@@ -210,3 +210,54 @@ test('バックアップのコードで、進み具合をそのまま戻せる�
   assert.equal(importCode(code.slice(0, -8)), null);
   assert.equal(importCode('hello'), null);
 });
+
+test('ロット計算機：許せる損と損切り幅から、持ってよい通貨数を逆算する', async () => {
+  const { lotSize } = await import('../src/tools.js');
+  // 30万円の2%＝6,000円、損切り20pips（0.20円）→ 6,000 ÷ 0.20 ＝ 30,000通貨
+  const r = lotSize({ balance: 300000, riskPct: 2, stopPips: 20, rate: 150 });
+  assert.equal(r.riskYen, 6000);
+  assert.equal(r.units, 30000);
+  assert.equal(r.lossYen, 6000);
+  assert.equal(r.perPipYen, 300);
+  assert.equal(r.marginYen, 180000); // 30,000 × 150 ÷ 25
+  assert.equal(r.leverage, 15);
+  // 端数は1,000通貨単位で切り捨て（損が許せる額を超えないように）
+  assert.equal(lotSize({ balance: 100000, riskPct: 1, stopPips: 30 }).units, 3000);
+  // EUR/USD：1pip＝0.0001ドル。ドル円150円なら1通貨1pipで0.015円 → 6,000 ÷ (20 × 0.015) ＝ 20,000
+  const e = lotSize({ balance: 300000, riskPct: 2, stopPips: 20, quote: 'usd', rate: 1.08, usdjpy: 150 });
+  assert.equal(e.units, 20000);
+  assert.ok(lotSize({ balance: 10000, riskPct: 1, stopPips: 50 }).tooSmall);
+  assert.equal(lotSize({ balance: 0, riskPct: 2, stopPips: 20 }), null);
+});
+
+test('卒業テスト：全ユニットから2問ずつ選び、8割で合格', async () => {
+  const { pickExam, examResult } = await import('../src/tools.js');
+  const { UNITS } = await import('../src/lessons.js');
+  let seed = 1;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const qs = pickExam(UNITS, rand);
+  assert.equal(qs.length, UNITS.length * 2);
+  assert.equal(new Set(qs.map((q) => q.id)).size, qs.length);
+  const ids = qs.map((q) => q.id);
+  assert.equal(examResult(UNITS, ids, ids.slice(0, 6)).score, 80);
+  assert.ok(examResult(UNITS, ids, ids.slice(0, 6)).passed);
+  const r = examResult(UNITS, ids, ids.slice(0, 7));
+  assert.equal(r.passed, false);
+  assert.ok(r.weak.length >= 1 && r.weak[0].lessons.length >= 1);
+});
+
+test('デモ取引ミッションと卒業テストの記録', async () => {
+  const { toggleMission, recordExam } = await import('../src/logic.js');
+  const { MISSIONS } = await import('../src/missions.js');
+  assert.equal(new Set(MISSIONS.map((m) => m.id)).size, MISSIONS.length);
+  assert.ok(MISSIONS.every((m) => LESSONS.some((l) => l.id === m.lesson)), 'ミッションの復習先レッスンがある');
+  let p = toggleMission(newProgress(), 'm-tour', 10);
+  assert.equal(p.xp, 10);
+  p = toggleMission(p, 'm-tour', 10);
+  assert.equal(p.missions['m-tour'], undefined);
+  p = toggleMission(p, 'm-tour', 10);
+  assert.equal(p.xp, 10, 'XPは1回だけ');
+  p = recordExam(recordExam(p, 70, false), 85, true);
+  assert.deepEqual(p.exam, { best: 85, tries: 2, passed: true });
+  assert.equal(recordExam(p, 50, false).exam.passed, true, '一度合格したら合格のまま');
+});
